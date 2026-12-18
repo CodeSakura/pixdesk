@@ -43,11 +43,16 @@
      </StackPanel>
      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
      <StackPanel x:Name="Options">
-      <TextBlock Text="延展内容" Margin="0,0,0,8" FontWeight="SemiBold"/>
+      <TextBlock Text="扩图模型" Margin="0,0,0,6" FontWeight="SemiBold"/>
+      <ComboBox x:Name="Engine" Height="35" Style="{StaticResource Field}">
+       <ComboBoxItem x:Name="AnimeModel" Content="Illustrious XL 2.0  ·  二次元"/>
+       <ComboBoxItem Content="SDXL Inpainting  ·  通用"/>
+      </ComboBox>
+      <TextBlock Text="延展内容" Margin="0,12,0,6" FontWeight="SemiBold"/>
       <ComboBox x:Name="Kind" SelectedIndex="0" Height="35" Style="{StaticResource Field}">
        <ComboBoxItem Content="背景延展"/><ComboBoxItem Content="主体延展"/>
       </ComboBox>
-      <TextBlock Text="原图位置" Margin="0,17,0,8" FontWeight="SemiBold"/>
+      <TextBlock Text="原图位置" Margin="0,12,0,6" FontWeight="SemiBold"/>
       <ComboBox x:Name="Place" Height="35" Style="{StaticResource Field}" SelectionChanged="PositionChanged"/>
       <CheckBox x:Name="Fine" Content="精细补边" Foreground="#E4DFFF" Margin="0,16,0,0" VerticalContentAlignment="Center"
                 ToolTip="按边缘分段生成，适合窗框、手部和复杂纹理。取消勾选可快速生成。"/>

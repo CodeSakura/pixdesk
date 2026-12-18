@@ -57,7 +57,7 @@ internal readonly partial record struct Expansion(Dimensions Source,int W,int H,
         png.Frames.Add(profile==null?BitmapFrame.Create(image):BitmapFrame.Create(image,null,null,profile));
         png.Save(f);
     }
-    public void Prepare(string file,string dir)
+    public void Prepare(string file,string dir,bool narrow=false)
     {
         var m=Padded;
         int start=Vertical?Y:X, original=Vertical?Source.H:Source.W;
@@ -76,7 +76,8 @@ internal readonly partial record struct Expansion(Dimensions Source,int W,int H,
             foreach(int edge in new[]{a,b})
             {
                 if(edge<=0 || edge>=axis+PadStart+PadEnd)continue;
-                dc.PushTransform(Vertical?new ScaleTransform(1,-2,0,edge):new ScaleTransform(-2,1,edge,0));
+                double scale=narrow?-6:-2;
+                dc.PushTransform(Vertical?new ScaleTransform(1,scale,0,edge):new ScaleTransform(scale,1,edge,0));
                 dc.DrawImage(data,bounds);
                 dc.Pop();
             }
@@ -216,15 +217,37 @@ internal readonly partial record struct Expansion(Dimensions Source,int W,int H,
     }
 }
 
+internal enum ExpansionModel { Illustrious, Sdxl }
+
 internal static class Inference
 {
     internal static string Root=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PixDesk","Outpaint");
     static string Python=>Path.Combine(Root,"env","Scripts","python.exe");
     static string Model=>Path.Combine(Root,"model");
+    static string IllustriousFile=>Path.Combine(Root,"illustrious","Illustrious-XL-v2.0.safetensors");
+    static string ChoiceFile=>Path.Combine(Library.Data,"outpaint-model.txt");
+    internal static bool HasIllustrious=>new FileInfo(IllustriousFile) is {Exists:true,Length:6938040674L};
+    internal static ExpansionModel Choice
+    {
+        get
+        {
+            if(!HasIllustrious)return ExpansionModel.Sdxl;
+            try
+            {
+                if(File.Exists(ChoiceFile) && File.ReadAllText(ChoiceFile).Trim()==nameof(ExpansionModel.Sdxl))return ExpansionModel.Sdxl;
+            }
+            catch(Exception e) when(e is IOException or UnauthorizedAccessException){}
+            return ExpansionModel.Illustrious;
+        }
+        set=>Storage.Write(ChoiceFile,value.ToString());
+    }
     internal static bool Installed=>File.Exists(Python) && File.Exists(Path.Combine(Model,"unet","diffusion_pytorch_model.fp16.safetensors"));
-    internal static async Task Run(string dir,bool subject,string hint,IProgress<int> progress,CancellationToken ct,List<Expansion.Tile>? tiles=null)
+    internal static async Task Run(string dir,ExpansionModel engine,bool subject,string hint,IProgress<int> progress,CancellationToken ct,List<Expansion.Tile>? tiles=null)
     {
         if(!Installed)throw new InvalidOperationException("本地扩图模型未安装完整，请检查 PixDesk 的 Outpaint 目录。");
+        if(engine==ExpansionModel.Illustrious && !HasIllustrious)
+            throw new InvalidOperationException("Illustrious XL 权重缺失或不完整，请重新安装或选择 SDXL。");
+        string? checkpoint=engine==ExpansionModel.Illustrious?IllustriousFile:null;
         using var worker=new StreamReader(Library.Resource("inference.py"));
         var start=new ProcessStartInfo(Python)
         {
@@ -243,7 +266,7 @@ internal static class Inference
         {
             var hints=hint.Split('|',2,StringSplitOptions.TrimEntries);
             var regions=tiles?.Select(t=>new{id=t.Id,hint=hints[t.First || hints.Length==1?0:1]});
-            await p.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new {model=Model,subject,hint=tiles==null?hint:"",tiles=regions}));
+            await p.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new {model=Model,checkpoint,subject,hint=tiles==null?hint:"",tiles=regions}));
             p.StandardInput.Close();
             await p.WaitForExitAsync();
         }

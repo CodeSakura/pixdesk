@@ -76,7 +76,7 @@ internal readonly partial record struct Expansion
         return tile.First?slope:-slope;
     }
 
-    internal void PrepareDetail(string file,string dir,List<Tile> tiles,CancellationToken token)
+    internal void PrepareDetail(string file,string dir,List<Tile> tiles,CancellationToken token,bool narrow=false)
     {
         var input=Library.Decode(file,Source,Math.Min(10000,Math.Max(Source.W,Source.H)));
         foreach(var t in tiles)
@@ -98,8 +98,10 @@ internal readonly partial record struct Expansion
             using(var dc=v.RenderOpen())
             {
                 dc.DrawRectangle(Brushes.Gray,null,new Rect(0,0,width,height));
-                var matrix=Vertical?new Matrix(1,0,-2.5*slope,-1.5,2.5*slope*seam,2.5*seam)
-                                   :new Matrix(-1.5,-2.5*slope,0,1,2.5*seam,2.5*slope*seam);
+                // Four-channel models can reproduce subjects reflected deep in the guide.
+                double stretch=narrow?Math.Max(5.0,t.Bleed/32.0):1.5, offset=1+stretch;
+                var matrix=Vertical?new Matrix(1,0,-offset*slope,-stretch,offset*slope*seam,offset*seam)
+                                   :new Matrix(-stretch,-offset*slope,0,1,offset*seam,offset*slope*seam);
                 dc.PushTransform(new MatrixTransform(matrix));
                 dc.DrawImage(input,box);dc.Pop();
                 dc.DrawImage(input,box);

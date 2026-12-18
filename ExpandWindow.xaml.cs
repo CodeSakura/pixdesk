@@ -96,6 +96,9 @@ public partial class ExpandWindow : Window
     Expansion plan;
     string? folder, result;
     bool saved, cancelOnExit, blocked;
+    ExpansionModel SelectedModel=>Engine.SelectedIndex==0?ExpansionModel.Illustrious:ExpansionModel.Sdxl;
+    static string ModelLabel(ExpansionModel model)=>model==ExpansionModel.Illustrious?"Illustrious XL 2.0":"SDXL Inpainting";
+    ExpansionModel? resultModel;
     CancellationTokenSource? running;
     internal bool ChangedDesktop {get;private set;}
 
@@ -111,6 +114,15 @@ public partial class ExpandWindow : Window
         Before.Source=preview;
         Place.ItemsSource=size.Ratio>screen.Ratio?new[]{"靠上","偏上","居中","偏下","靠下"}:new[]{"靠左","偏左","居中","偏右","靠右"};
         Place.SelectedIndex=2;
+        AnimeModel.IsEnabled=Inference.HasIllustrious;
+        if(!AnimeModel.IsEnabled)AnimeModel.Content="Illustrious XL 2.0  ·  未安装";
+        Engine.SelectedIndex=Inference.Choice==ExpansionModel.Illustrious?0:1;
+        Engine.SelectionChanged+=(_,_)=>{
+            if(resultModel is {} previous)
+                Note.Text=previous==SelectedModel?$"当前预览 · {ModelLabel(previous)}":$"预览仍为 {ModelLabel(previous)}，点击重新生成以切换。";
+            try {Inference.Choice=SelectedModel;}
+            catch(Exception e) when(e is IOException or UnauthorizedAccessException){Note.Text="模型已切换，未能保存偏好。";}
+        };
         Fine.IsChecked=!blocked && (plan.Vertical?plan.W:plan.H)>1600;
         Fine.Checked+=(_,_)=>UpdateMode();
         Fine.Unchecked+=(_,_)=>UpdateMode();
@@ -190,7 +202,7 @@ public partial class ExpandWindow : Window
     void ResetResult(object sender,RoutedEventArgs e)
     {
         After.Source=null;
-        Clean(folder);folder=result=null;saved=false;Progress.Value=0;
+        Clean(folder);folder=result=null;resultModel=null;saved=false;Progress.Value=0;
         UpdateActions();ShowSplit();
         Note.Text="已撤销预览。已保存的副本和桌面不变。";
     }
@@ -213,6 +225,7 @@ public partial class ExpandWindow : Window
         try
         {
             UpdateActions();
+            var engine=SelectedModel;
             Note.ToolTip=null;Note.Text="准备画布…";Progress.Value=1;
             var path=Path.Combine(Library.Data,"Temp","expand-"+Guid.NewGuid().ToString("N"));
             pending=Directory.CreateDirectory(path).FullName;
@@ -220,16 +233,17 @@ public partial class ExpandWindow : Window
             var tiles=Fine.IsChecked==true?plan.Tiles():null;
             await PicturePipeline.Run(()=>{
                 CheckSource();
-                if(tiles!=null)plan.PrepareDetail(key.Path,path,tiles,token);
-                else plan.Prepare(key.Path,path);
+                bool narrow=engine==ExpansionModel.Illustrious;
+                if(tiles!=null)plan.PrepareDetail(key.Path,path,tiles,token,narrow);
+                else plan.Prepare(key.Path,path,narrow);
                 return true;
             },token);
             var progress=new Progress<int>(v=>{
                 if(running!=stop)return;
                 Progress.Value=v;
-                Note.Text=v<21?"载入本地模型…":v<92?$"显卡生成中   {v}%":"校验原图像素…";
+                Note.Text=v<21?$"正在载入 {ModelLabel(engine)}…":v<92?$"{ModelLabel(engine)}  ·  {v}%":"校验原图像素…";
             });
-            await Inference.Run(path,Kind.SelectedIndex==1,Hint.Text.Trim(),progress,token,tiles);
+            await Inference.Run(path,engine,Kind.SelectedIndex==1,Hint.Text.Trim(),progress,token,tiles);
             token.ThrowIfCancellationRequested();
             var image=await PicturePipeline.Run(()=>{
                 CheckSource();
@@ -240,9 +254,9 @@ public partial class ExpandWindow : Window
             token.ThrowIfCancellationRequested();
             After.Source=image;
             Clean(folder);
-            folder=path;result=output;pending=null;
+            folder=path;result=output;resultModel=engine;pending=null;
             saved=false;Reveal.Value=1;ShowSplit();Progress.Value=100;
-            Note.Text="原图区像素校验通过。拖动滑块对比效果。";
+            Note.Text=$"{ModelLabel(engine)}  ·  原图像素校验通过";
         }
         catch(Exception) when(stop.IsCancellationRequested){Note.Text="已取消或超时，原图未变。";Progress.Value=0;}
         catch(Exception ex){Note.Text=ex.Message; Note.ToolTip=ex.Message;Progress.Value=0;}

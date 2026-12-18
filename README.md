@@ -1,8 +1,10 @@
-# PixDesk 0.4.2
+# PixDesk 0.5.0
 
 Windows x64 静态壁纸工具。使用 .NET 9 桌面运行时。登录功能依赖 Microsoft Edge WebView2。
 
 ## AI 扩图
+
+在「扩图模型」中选择 Illustrious XL 2.0（二次元）或 SDXL Inpainting（通用）。安装两者后首次默认使用 Illustrious，之后记住选择。切换模型会保留当前预览，点击「重新生成」才会运行新模型。
 
 「精细补边」适合线条、手部、窗框等复杂边缘。程序沿缺失区域分段提取原图上下文，估计进入边界的线条倾角，按 54 步设置采样，选择差异较小的重叠区域拼合。实际去噪次数还受强度影响。只对新增像素恢复局部对比度。大图处理时间随分段数增加，可取消勾选，改用整图 34 步的快速模式。
 
@@ -18,7 +20,8 @@ Windows x64 静态壁纸工具。使用 .NET 9 桌面运行时。登录功能依
 
 - 原文件始终保留。扩图只对外侧像素做接缝过渡。保存副本前，对原图和最终 PNG 的对应区域分别解码，按 BGRA 字节计算 SHA-256 并比对。支持常见 8 位 RGB、带透明通道的 PNG 及 JPEG。不支持 CMYK 及高位深原图。画布上限为 6400 万像素，单边不超过 65535 像素。
 - 扩图画布以原图像素为基准，边长取整到最近的像素。快速模式在约百万像素画布上推理。精细模式尽量以原像素密度处理每段，超长或过宽的边缘仍会缩放。人物和复杂纹理有时会生成不自然的细节，建议先对比再保存。屏幕版会整体适配到显示器，原始像素校验针对图库副本。
-- 模型采用 [SDXL Inpainting 0.1](https://huggingface.co/diffusers/stable-diffusion-xl-1.0-inpainting-0.1)，使用前请查看模型卡和 OpenRAIL++ 许可。运行时通过本地独立进程调用 CUDA，不调用在线生成接口，不上传图片。进程在生成完成或取消后退出。普通浏览和定时轮换无需加载扩图模型。
+- [SDXL Inpainting 0.1](https://huggingface.co/diffusers/stable-diffusion-xl-1.0-inpainting-0.1) 专用于补绘。[Illustrious XL 2.0](https://huggingface.co/OnomaAIResearch/Illustrious-XL-v2.0) 使用四通道模型和蒙版混合，共用前者的配置和分词器。使用前请查看各自的许可。运行时通过本地独立进程调用 CUDA，不上传图片。生成完成或取消后退出，普通浏览和轮换无需加载模型。
+- 重装 Illustrious 时请保留基础扩图环境，将官方 `Illustrious-XL-v2.0.safetensors` 放入 `Outpaint\illustrious`，SHA-256 为 `c2a1a3eaa13d4c107dc7e00c3fe830cab427aa026362740ea094745b3422a331`。使用 `--check --ui --outpaint --illustrious` 测试此模型。
 - 本机安装位置为 `%LOCALAPPDATA%\PixDesk\Outpaint`。迁移或重装时，在具备兼容 NVIDIA 显卡和驱动、uv 的 Windows x64 环境中运行项目目录下的 `Install-Outpaint.ps1`。脚本创建独立 Python 3.12 环境并核对模型清单，首次安装需要联网，建议预留 20 GB 磁盘空间。原有壁纸功能可独立运行。
 - 使用 `PixDesk.exe --check --ui --outpaint` 可用内置示例在本机执行真实推理，验证对比、保存、取消和模拟桌面撤回。测试在独立目录中进行，不更改当前桌面。
 

@@ -215,7 +215,7 @@ internal static class Checks
                 log.WriteLine("PASS window, preview, fit, zoom");
                 await window.CheckFilter(log);
                 await window.CheckResume(log);
-                await window.CheckExpansionWindow(log,Snapshot,args.Contains("--outpaint"));
+                await window.CheckExpansionWindow(log,Snapshot,args.Contains("--outpaint"),args.Contains("--illustrious"));
                 if(args.Contains("--timer")) await window.TestTimer(log);
                 window.Close();
             };
@@ -308,7 +308,7 @@ internal static class Checks
 
 public partial class MainWindow
 {
-    internal async Task CheckExpansionWindow(TextWriter log,Action<string,Window?> snapshot,bool gpu)
+    internal async Task CheckExpansionWindow(TextWriter log,Action<string,Window?> snapshot,bool gpu,bool illustrious)
     {
         if(!IsChecking)throw new InvalidOperationException();
         var screen=new Display("test-expansion",9,0,0,1440,2560);
@@ -330,6 +330,10 @@ public partial class MainWindow
             {Owner=this,ShowInTaskbar=false,Left=-24000,Top=-24000,WindowStartupLocation=WindowStartupLocation.Manual};
         win.Show();
         await Task.Delay(200);
+        if(illustrious && !Inference.HasIllustrious)throw new Exception("Missing Illustrious checkpoint");
+        if(win.Engine.SelectedIndex!=(Inference.HasIllustrious?0:1))throw new Exception("Bad default model");
+        win.Engine.SelectedIndex=illustrious?0:1;
+        if(Inference.Choice!=(illustrious?ExpansionModel.Illustrious:ExpansionModel.Sdxl))throw new Exception("Bad model preference");
         snapshot("expand",win);
         if(win.Place.SelectedIndex!=2 || win.Use.IsEnabled || !win.GenerateButton.IsEnabled)throw new Exception("Bad initial expansion state");
         if(gpu)
@@ -339,6 +343,13 @@ public partial class MainWindow
             await win.GenerateAsync();
             if(!win.Use.IsEnabled || win.After.Source==null)throw new Exception("GPU: "+win.Note.Text);
             snapshot("expanded",win);
+            if(Inference.HasIllustrious){
+                var preview=win.After.Source;
+                win.Engine.SelectedIndex=illustrious?1:0;
+                if(win.After.Source!=preview || !win.Note.Text.Contains("重新生成"))throw new Exception("Model switch lost preview");
+                win.Engine.SelectedIndex=illustrious?0:1;
+            }
+            log.WriteLine("PASS model selection: "+Inference.Choice);
             win.Reveal.Value=.5;
             snapshot("compare",win);
             void Click(System.Windows.Controls.Button b)=>b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
