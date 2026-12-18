@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>PixDesk · 双屏暮光</title>
+  <defs>
+    <linearGradient id="sky" x1=".18" y1="0" x2=".55" y2="1">
+      <stop stop-color="#6660ed"/>
+      <stop offset=".32" stop-color="#ae85ff"/>
+      <stop offset=".55" stop-color="#ff9fbe"/>
+      <stop offset=".82" stop-color="#ffd18c"/>
+    </linearGradient>
+    <linearGradient id="hills" x1=".33" y1="0" x2=".45" y2="1">
+      <stop stop-color="#9268fa"/>
+      <stop offset="1" stop-color="#5742d0"/>
+    </linearGradient>
+    <linearGradient id="near" x1="0" y1=".1" x2=".86" y2="1">
+      <stop stop-color="#5340d3"/>
+      <stop offset="1" stop-color="#151454"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2=".8" y2="1">
+      <stop stop-color="#f6f6ff"/>
+      <stop offset=".5" stop-color="#ffecfe"/>
+      <stop offset="1" stop-color="#aea0ff"/>
+    </linearGradient>
+    <linearGradient id="sun" x1=".5" y1="0" x2=".5" y2="1">
+      <stop stop-color="#fffcde"/>
+      <stop offset="1" stop-color="#ffda92"/>
+    </linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#331169" stop-opacity="0"/>
+      <stop offset="1" stop-color="#331169" stop-opacity=".59"/>
+    </linearGradient>
+    <clipPath id="wide"><rect x="6" y="43" width="208" height="170" rx="34"/></clipPath>
+    <clipPath id="tall"><rect x="111" y="10" width="135" height="236" rx="31"/></clipPath>
+    <g id="panorama">
+      <path fill="url(#sky)" d="M0 0H256V256H0Z"/>
+      <circle cx="169" cy="83" r="30" fill="url(#sun)"/>
+      <path fill="url(#hills)" d="M0 154L57 103Q64 96 72 103L138 165L185 133Q193 127 201 133L256 169V256H0Z"/>
+      <path fill="#c7a9ff" d="M0 198L53 153Q63 145 78 151L133 175L201 145L256 115V256H0Z"/>
+      <path fill="#7758ef" d="M0 203L52 162Q65 152 80 159L117 176Q128 181 140 174L256 102V256H0Z"/>
+      <path fill="url(#near)" d="M0 153L74 196Q88 204 103 195L230 116Q244 108 256 111V256H0Z"/>
+    </g>
+  </defs>
+  <g clip-path="url(#wide)">
+    <use href="#panorama"/>
+    <path fill="#fff" d="M41 61Q44 79 59 81Q44 84 41 101Q38 84 23 81Q38 79 41 61Z"/>
+    <path fill="url(#shade)" d="M80 42H116V216H80Z"/>
+    <rect x="7" y="44" width="206" height="168" rx="33" fill="none" stroke="#eeeaff" stroke-opacity=".45" stroke-width="3"/>
+  </g>
+  <g clip-path="url(#tall)">
+    <use href="#panorama"/>
+  </g>
+  <rect x="111" y="10" width="135" height="236" rx="31" fill="none" stroke="url(#glass)" stroke-width="9"/>
+</svg>

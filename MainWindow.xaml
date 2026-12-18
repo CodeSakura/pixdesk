@@ -1,0 +1,273 @@
+<Window x:Class="PixDesk.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:PixDesk"
+ Title="PixDesk  ·  多屏壁纸" Icon="Assets/PixDesk.ico" Width="1290" Height="904" MinWidth="980" MinHeight="700"
+ WindowStartupLocation="CenterScreen" Background="#101116" Foreground="#EDF0FA"
+ FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+ AllowDrop="True" Drop="DropFiles" PreviewDragOver="DragFiles">
+ <Window.Resources>
+  <SolidColorBrush x:Key="Muted" Color="#9B9FAF"/>
+  <SolidColorBrush x:Key="Line" Color="#30313C"/>
+  <SolidColorBrush x:Key="Brand" Color="#B2A4FF"/>
+  <Style TargetType="Button">
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="#E6E7F0"/>
+   <Setter Property="Background" Value="#292A35"/><Setter Property="BorderBrush" Value="Transparent"/>
+   <Setter Property="Padding" Value="14,8"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="#ACA3EC"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="box" Property="Opacity" Value="0.7"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="#D2D1FF"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="box" Property="Opacity" Value="0.42"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="{StaticResource Brand}"/><Setter Property="Foreground" Value="#201C36"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style x:Key="Flat" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="9,5"/>
+   <Setter Property="Foreground" Value="#B9BCCC"/><Setter Property="FontSize" Value="13"/>
+  </Style>
+  <Style x:Key="Glyph" TargetType="TextBlock">
+   <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+   <Setter Property="FontSize" Value="16"/><Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style TargetType="ListBox">
+   <Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/>
+   <Setter Property="Foreground" Value="#EAECF6"/><Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden"/>
+   <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled"/>
+   <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><VirtualizingStackPanel Orientation="Horizontal"/></ItemsPanelTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="ListBoxItem">
+   <Setter Property="Margin" Value="0,0,6,0"/><Setter Property="Padding" Value="3"/>
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="#BDC0CE"/>
+   <Setter Property="Template"><Setter.Value>
+    <ControlTemplate TargetType="ListBoxItem">
+     <Border x:Name="cell" BorderBrush="Transparent" Background="#23242E" BorderThickness="1.5" CornerRadius="9" Padding="{TemplateBinding Padding}">
+      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="cell" Property="BorderBrush" Value="#737589"/></Trigger>
+      <Trigger Property="IsSelected" Value="True"><Setter TargetName="cell" Property="Background" Value="#35304C"/><Setter TargetName="cell" Property="BorderBrush" Value="{StaticResource Brand}"/><Setter Property="Foreground" Value="#DDD5FF"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value></Setter>
+  </Style>
+ </Window.Resources>
+ <Grid>
+  <Grid.RowDefinitions><RowDefinition Height="74"/><RowDefinition/><RowDefinition Height="158"/><RowDefinition Height="36"/></Grid.RowDefinitions>
+  <Border BorderThickness="0,0,0,1" BorderBrush="{StaticResource Line}" Background="#18191F" Padding="25,0">
+   <DockPanel VerticalAlignment="Center">
+    <StackPanel Orientation="Horizontal" Margin="0,0,44,0">
+     <Image Source="Assets/PixDesk.png" Width="39" Height="39" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="PixDesk"/>
+     <TextBlock Text="PixDesk" VerticalAlignment="Center" FontWeight="Bold" FontSize="23" Margin="11,0,0,2"/>
+    </StackPanel>
+    <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="Settings" ToolTip="应用设置  Ctrl+,">
+     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" Margin="0,0,7,0"/><TextBlock Text="设置"/></StackPanel>
+    </Button>
+    <Button DockPanel.Dock="Right" x:Name="LoginButton" Style="{StaticResource Flat}" Margin="12,0,2,0" Click="Login">
+     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE77B;" Margin="0,0,8,0"/><TextBlock x:Name="LoginText" Text="登录 Pixiv"/></StackPanel>
+    </Button>
+    <Button DockPanel.Dock="Right" x:Name="DownloadButton" Style="{StaticResource Primary}" MinWidth="110" Height="39" Margin="10,0,0,0" Click="Download" Content="下载原图"/>
+    <Border CornerRadius="9" Background="#101116" BorderThickness="1" BorderBrush="{StaticResource Line}" Padding="13,0,3,0">
+     <DockPanel>
+      <TextBlock Style="{StaticResource Glyph}" Text="&#xE71B;" Foreground="{StaticResource Muted}" Margin="0,0,10,0"/>
+      <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="Paste" Content="粘贴"/>
+      <Grid>
+       <TextBox x:Name="Url" Background="Transparent" Foreground="#F0F1F7" BorderThickness="0" CaretBrush="White" VerticalContentAlignment="Center" KeyDown="UrlKey" TextChanged="UrlChanged"/>
+       <TextBlock x:Name="Placeholder" IsHitTestVisible="False" Text="粘贴 Pixiv 作品或画师主页链接，批量下载原图" VerticalAlignment="Center" Foreground="#858799"/>
+      </Grid>
+     </DockPanel>
+    </Border>
+   </DockPanel>
+  </Border>
+
+  <Grid Grid.Row="1">
+   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="302"/></Grid.ColumnDefinitions>
+   <Grid Margin="25,0">
+    <Grid.RowDefinitions><RowDefinition Height="57"/><RowDefinition/><RowDefinition Height="65"/></Grid.RowDefinitions>
+    <DockPanel VerticalAlignment="Center">
+     <Button DockPanel.Dock="Right" x:Name="RemoveButton" Style="{StaticResource Flat}" Click="TrashPhoto" ToolTip="移到最近删除  Del"><TextBlock Style="{StaticResource Glyph}" Text="&#xE74D;"/></Button>
+     <Button DockPanel.Dock="Right" x:Name="LikeButton" Style="{StaticResource Flat}" Click="TogglePhoto" ToolTip="收藏或取消收藏  F" Content="♡  喜爱"/>
+     <Button DockPanel.Dock="Right" x:Name="Analysis" Style="{StaticResource Flat}" IsEnabled="False" Click="NextFace" Foreground="#C7BFFF"/>
+     <TextBlock DockPanel.Dock="Right" x:Name="SizeLabel" VerticalAlignment="Center" Margin="10,0,12,0" Foreground="{StaticResource Muted}" FontSize="13"/>
+     <TextBlock x:Name="PhotoName" TextTrimming="CharacterEllipsis" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+    </DockPanel>
+    <Grid Grid.Row="1" x:Name="Stage" Background="#101116" ClipToBounds="True" SizeChanged="ResizeStage" Cursor="SizeAll"
+     MouseLeftButtonDown="StartDrag" MouseMove="MoveDrag" MouseLeftButtonUp="EndDrag" LostMouseCapture="LostDrag" MouseWheel="Roll">
+     <Canvas x:Name="Artboard" HorizontalAlignment="Center" VerticalAlignment="Center" ClipToBounds="True" IsHitTestVisible="False">
+      <Image x:Name="Original" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality"/>
+      <Path x:Name="Shade" Fill="#9810121D"/>
+      <Border x:Name="Frame" BorderThickness="1.5" BorderBrush="#F5F3FF">
+       <Grid x:Name="Guides" Opacity=".5" Visibility="Collapsed">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+        <Border Grid.Column="1" Grid.RowSpan="3" BorderThickness="1,0" BorderBrush="White"/>
+        <Border Grid.Row="1" Grid.ColumnSpan="3" BorderThickness="0,1" BorderBrush="White"/>
+       </Grid>
+      </Border>
+     </Canvas>
+    </Grid>
+    <Grid Grid.Row="2" VerticalAlignment="Center">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <StackPanel Orientation="Horizontal">
+      <Button x:Name="SmartButton" Click="Smart" Padding="12,7"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE945;" Margin="0,0,6,0"/><TextBlock Text="智能取景"/></StackPanel></Button>
+      <Button x:Name="CenterButton" Click="Center" Content="居中" Margin="6,0" Padding="12,7"/>
+      <Button x:Name="FitButton" Click="Fit" Content="完整显示" Padding="12,7" ToolTip="保留整张原图，用柔化背景填满屏幕"/>
+     </StackPanel>
+     <StackPanel Grid.Column="2" Orientation="Horizontal">
+      <TextBlock Style="{StaticResource Glyph}" Text="&#xE8A3;" Foreground="{StaticResource Muted}"/>
+      <Slider x:Name="Zoom" Minimum="1" Maximum="3.5" Width="128" Margin="11,0" VerticalAlignment="Center" ValueChanged="Zoomed" IsMoveToPointEnabled="True"/>
+      <TextBlock x:Name="Percent" Width="45" Foreground="#C5C6D2" VerticalAlignment="Center" Text="100%"/>
+     </StackPanel>
+    </Grid>
+   </Grid>
+   <Border Grid.Column="1" Background="#18191F" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0" Padding="19,0">
+    <Grid>
+     <Grid.RowDefinitions><RowDefinition Height="54"/><RowDefinition Height="65"/><RowDefinition Height="43"/><RowDefinition/><RowDefinition Height="40"/><RowDefinition Height="54"/><RowDefinition Height="57"/></Grid.RowDefinitions>
+     <DockPanel VerticalAlignment="Center">
+      <Button Style="{StaticResource Flat}" DockPanel.Dock="Right" Click="Refresh" ToolTip="重新检测显示器"><TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;"/></Button>
+      <TextBlock Text="目标显示器" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+     </DockPanel>
+     <ListBox x:Name="Displays" Grid.Row="1" SelectionChanged="SelectDisplay" PreviewMouseWheel="ScrollList">
+      <ListBox.ItemTemplate><DataTemplate>
+       <StackPanel Width="71" ToolTip="{Binding Resolution}">
+        <Grid Height="27"><Rectangle x:Name="monitor" Width="29" Height="19" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" StrokeThickness="1.3" RadiusX="2" RadiusY="2"/>
+         <TextBlock Text="{Binding Number}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+        </Grid>
+        <TextBlock Text="{Binding Kind}" HorizontalAlignment="Center" FontSize="12" Margin="0,3,0,0"/>
+       </StackPanel>
+       <DataTemplate.Triggers><DataTrigger Binding="{Binding Portrait}" Value="True"><Setter TargetName="monitor" Property="Width" Value="17"/><Setter TargetName="monitor" Property="Height" Value="25"/></DataTrigger></DataTemplate.Triggers>
+      </DataTemplate></ListBox.ItemTemplate>
+     </ListBox>
+     <DockPanel Grid.Row="2" VerticalAlignment="Center">
+      <TextBlock x:Name="TargetSize" DockPanel.Dock="Right" Foreground="{StaticResource Muted}" FontSize="13"/>
+      <Button x:Name="ExpandButton" HorizontalAlignment="Left" Content="✦  AI 扩图" Click="Expand" Background="#3B325C" Foreground="#E1D8FF" Padding="12,5" ToolTip="完整保留原图，用本地显卡补齐屏幕边缘"/>
+     </DockPanel>
+     <Grid Grid.Row="3" x:Name="PreviewArea" SizeChanged="ResizeStage">
+      <Border x:Name="PreviewCard" VerticalAlignment="Center" HorizontalAlignment="Center" Background="#14151C" ClipToBounds="True">
+       <Grid ClipToBounds="True">
+        <Image x:Name="Backdrop" Stretch="UniformToFill" Opacity=".42"><Image.Effect><BlurEffect Radius="15"/></Image.Effect></Image>
+        <Image x:Name="Preview" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality"/>
+       </Grid>
+      </Border>
+     </Grid>
+     <TextBlock Grid.Row="4" x:Name="Detail" Foreground="{StaticResource Muted}" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     <Grid Grid.Row="5" VerticalAlignment="Top" Height="39">
+      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="44"/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
+      <Button x:Name="Cycle" Padding="5,4" Click="Settings" Background="#2B293D" Foreground="#D4CBFF" FontSize="13" Content="设置定时轮换"/>
+      <Button x:Name="CyclePause" Grid.Column="1" Margin="5,0,0,0" Click="PauseScreen" Padding="0" ToolTip="暂停或继续此屏的轮换"><TextBlock x:Name="PlayIcon" Style="{StaticResource Glyph}" Text="&#xE768;"/></Button>
+      <Button x:Name="CycleNext" Grid.Column="2" Margin="5,0,0,0" Click="NextScreen" Padding="0" ToolTip="此屏立即换一张"><TextBlock Style="{StaticResource Glyph}" Text="&#xE893;"/></Button>
+     </Grid>
+     <DockPanel Grid.Row="6" LastChildFill="True" VerticalAlignment="Top" Height="41">
+      <Button DockPanel.Dock="Right" x:Name="SaveButton" Click="Save" Margin="9,0,0,0" Padding="13,0" ToolTip="另存预览图为 PNG">
+       <TextBlock Style="{StaticResource Glyph}" Text="&#xE74E;"/>
+      </Button>
+      <Button x:Name="ApplyButton" Style="{StaticResource Primary}" Click="Apply"/>
+     </DockPanel>
+    </Grid>
+   </Border>
+  </Grid>
+
+  <Border Grid.Row="2" Background="#18191F" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Line}" Padding="25,0">
+   <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="51"/><RowDefinition Height="94"/></Grid.RowDefinitions>
+    <DockPanel VerticalAlignment="Center">
+     <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="OpenDownloads" ToolTip="在资源管理器打开下载目录" Content="下载目录"/>
+     <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="OpenLikes" ToolTip="在资源管理器打开喜爱目录" Content="喜爱目录"/>
+     <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="ImportFolder" Content="导入文件夹"/>
+     <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" Foreground="#C8BBFF" Click="Import" Content="＋ 导入图片"/>
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <TextBlock Text="本地图库" FontWeight="SemiBold" FontSize="16"/>
+      <Button x:Name="FolderButton" Click="OpenPicker" Padding="10,4" Margin="14,0,0,0" Height="31" Background="#302C44" Foreground="#D3C9FF" ToolTip="按文件夹、画师或作品筛选">
+       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <TextBlock Style="{StaticResource Glyph}" Text="&#xE8B7;" FontSize="14"/>
+        <TextBlock x:Name="FilterLabel" Margin="8,0,10,0" Text="全部文件夹" MaxWidth="145" TextTrimming="CharacterEllipsis" FontSize="13" VerticalAlignment="Center"/>
+        <Path Data="M0,0 L4,4 8,0" VerticalAlignment="Center" Stroke="#C7BDFB" StrokeThickness="1.5"/>
+       </StackPanel>
+      </Button>
+      <Popup x:Name="Picker" PlacementTarget="{Binding ElementName=FolderButton}" Placement="Top" VerticalOffset="-5" AllowsTransparency="True" StaysOpen="False" Opened="PickerOpened" Closed="PickerClosed">
+       <Border Width="362" CornerRadius="12" Background="#20212B" BorderThickness="1" BorderBrush="#504D64" Padding="9" PreviewKeyDown="PickerKeys">
+        <StackPanel>
+         <Border Background="#14151D" Padding="10,0" CornerRadius="7" Height="35" Margin="1,1,1,6">
+          <DockPanel>
+           <TextBlock Style="{StaticResource Glyph}" Text="&#xE721;" Margin="0,0,8,0" Foreground="#ABACC0" FontSize="14"/>
+           <Grid>
+            <TextBox x:Name="FolderSearch" AutomationProperties.Name="查找文件夹" TextChanged="QueryFolders" CaretBrush="White" Background="Transparent" Foreground="#F3F4FA" BorderThickness="0" VerticalContentAlignment="Center" FontSize="13"/>
+            <TextBlock x:Name="FolderHint" Text="搜索文件夹、画师、作品" Foreground="#9799AF" FontSize="13" IsHitTestVisible="False" VerticalAlignment="Center"/>
+           </Grid>
+          </DockPanel>
+         </Border>
+         <Grid>
+          <ListBox x:Name="FolderList" MinHeight="48" MaxHeight="300" Background="Transparent" BorderThickness="0" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled" TextSearch.TextPath="Label" PreviewMouseLeftButtonUp="PickEntry">
+           <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel Orientation="Vertical"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+           <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Foreground" Value="#E2E3EE"/><Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+             <Border x:Name="Bg" Background="Transparent" CornerRadius="6" Padding="10,7">
+              <ContentPresenter/>
+             </Border>
+             <ControlTemplate.Triggers>
+              <Trigger Property="IsSelected" Value="True"><Setter TargetName="Bg" Property="Background" Value="#423A5E"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bg" Property="Background" Value="#39364D"/></Trigger>
+             </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+           </Style></ListBox.ItemContainerStyle>
+           <ListBox.ItemTemplate><DataTemplate>
+            <DockPanel ToolTip="{Binding Hint}">
+             <TextBlock Text="{Binding Kind}" FontSize="12" Foreground="#B8ADEF" Width="48" VerticalAlignment="Center"/>
+             <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Margin="9,0,0,0" Foreground="#ACAFC1" FontSize="12" VerticalAlignment="Center"/>
+             <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" FontSize="13" VerticalAlignment="Center"/>
+            </DockPanel>
+           </DataTemplate></ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock x:Name="NoFolders" Text="没有匹配项" IsHitTestVisible="False" Foreground="#B4B2CA" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+         </Grid>
+         <Border BorderBrush="#383946" BorderThickness="0,1,0,0" Padding="0,6,0,0" Margin="0,6,0,0">
+          <Button Style="{StaticResource Flat}" Foreground="#C7BCFF" Content="＋  选择其他文件夹…" Click="PickOther"/>
+         </Border>
+        </StackPanel>
+       </Border>
+      </Popup>
+      <TextBlock x:Name="Count" Foreground="{StaticResource Muted}" Margin="11,0,0,0" VerticalAlignment="Center" FontSize="13"/>
+      <Button x:Name="LikedOnly" Style="{StaticResource Flat}" Click="ShowLikes" Margin="8,0,0,0" Foreground="#FFA7C7" ToolTip="直接筛选喜爱，再点返回"/>
+      <Button Style="{StaticResource Flat}" Click="ShowGallery" Foreground="#CFC4FF" ToolTip="网格浏览、批量操作和恢复图片  Ctrl+G">
+       <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xECA5;" Margin="0,0,6,0"/><TextBlock Text="图库管理"/></StackPanel>
+      </Button>
+     </StackPanel>
+    </DockPanel>
+    <ListBox x:Name="Photos" Grid.Row="1" SelectionChanged="SelectPhoto" PreviewMouseWheel="ScrollList" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+     <ListBox.ItemTemplate><DataTemplate>
+      <Grid Width="132" Height="81" ToolTip="{Binding Info}">
+       <Border CornerRadius="5"><Border.Background><ImageBrush ImageSource="{Binding Thumb,IsAsync=True}" Stretch="UniformToFill"/></Border.Background></Border>
+       <Border VerticalAlignment="Top" HorizontalAlignment="Right" Background="#C6161325" CornerRadius="10" Margin="4" Width="21" Height="21">
+        <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding IsLiked}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></Border.Style>
+        <TextBlock Text="♥" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#FF9ABC"/>
+       </Border>
+       <Border Background="#AD12131C" Padding="6,2" VerticalAlignment="Bottom" HorizontalAlignment="Left" CornerRadius="4" Margin="4">
+        <TextBlock Foreground="White" Text="{Binding Badge}" FontSize="11"/>
+       </Border>
+      </Grid>
+     </DataTemplate></ListBox.ItemTemplate>
+    </ListBox>
+    <StackPanel Grid.Row="1" x:Name="NoPhotos" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+     <TextBlock x:Name="NoPhotosText" Text="暂无图片" Foreground="#A3A4B8" VerticalAlignment="Center"/>
+     <Button Click="ShowAll" Style="{StaticResource Flat}" Foreground="#C5B9FF" Margin="12,0,0,0" Content="查看全部"/>
+    </StackPanel>
+   </Grid>
+  </Border>
+  <DockPanel Grid.Row="3" Margin="25,0">
+   <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="#8D91A5" FontSize="12" Text="拖动裁剪框移动取景   ·   滚轮缩放"/>
+   <Ellipse Width="7" Height="7" Fill="#83D9B3" Margin="0,0,9,0"/>
+   <TextBlock x:Name="Status" FontSize="12" Foreground="#ADB1C3" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Text="就绪" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+  </DockPanel>
+ </Grid>
+</Window>

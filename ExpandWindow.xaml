@@ -1,0 +1,73 @@
+<Window x:Class="PixDesk.ExpandWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="PixDesk  ·  AI 扩图" Icon="Assets/PixDesk.ico"
+ Width="1080" Height="812" MinWidth="840" MinHeight="620" WindowStartupLocation="CenterOwner" Background="#121319" Foreground="#EEEFF8"
+ FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" UseLayoutRounding="True">
+ <Window.Resources>
+  <ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="DialogTheme.xaml"/></ResourceDictionary.MergedDictionaries></ResourceDictionary>
+ </Window.Resources>
+ <Grid Margin="24,18">
+  <Grid.RowDefinitions><RowDefinition Height="52"/><RowDefinition/><RowDefinition Height="60"/></Grid.RowDefinitions>
+  <DockPanel>
+   <TextBlock x:Name="DisplayInfo" DockPanel.Dock="Right" Foreground="#AAAFC3" Margin="0,7,0,0"/>
+   <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
+    <TextBlock Text="✦  AI 扩图" FontSize="21" FontWeight="SemiBold"/>
+    <TextBlock Text="本地生成   ·   原图保留" Foreground="#B9AEDF" Margin="20,7,0,0" FontSize="13"/>
+   </StackPanel>
+  </DockPanel>
+  <Grid Grid.Row="1">
+   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="288"/></Grid.ColumnDefinitions>
+   <Border CornerRadius="14" Background="#0B0C10" Padding="16,15,16,0">
+    <Grid>
+     <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="58"/></Grid.RowDefinitions>
+     <Viewbox>
+      <Canvas x:Name="Board" Background="#252732" ClipToBounds="True">
+       <Image x:Name="Before" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality"/>
+       <Image x:Name="After" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality"/>
+       <Rectangle x:Name="Guide" Fill="#EEE9FF" IsHitTestVisible="False"/>
+      </Canvas>
+     </Viewbox>
+     <DockPanel Grid.Row="1" x:Name="ComparePanel" IsEnabled="False" VerticalAlignment="Center">
+      <Button Content="原图" Click="ShowBefore" Padding="11,5"/>
+      <Button Content="扩图" DockPanel.Dock="Right" Click="ShowAfter" Padding="11,5"/>
+      <Button Content="对比" DockPanel.Dock="Right" Click="Compare" Margin="0,0,8,0" Padding="11,5"/>
+      <Slider x:Name="Reveal" Margin="10,0" Minimum="0" Maximum="1" Value="1" IsMoveToPointEnabled="True" ValueChanged="CompareChanged" VerticalAlignment="Center"/>
+     </DockPanel>
+    </Grid>
+   </Border>
+   <Border Grid.Column="1" Margin="16,0,0,0" CornerRadius="14" Background="#1C1D26" Padding="17">
+    <DockPanel>
+     <StackPanel DockPanel.Dock="Bottom">
+      <ProgressBar x:Name="Progress" Height="3" Foreground="#AF99FF" Background="#333442" Margin="0,10,0,13"/>
+      <Button x:Name="GenerateButton" Content="开始扩图" Background="#B7A7FF" Foreground="#211B35" FontWeight="SemiBold" Height="41" Click="Generate"/>
+      <Button x:Name="Discard" Content="撤销扩图" Click="ResetResult" Margin="0,8,0,0" IsEnabled="False"/>
+     </StackPanel>
+     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+     <StackPanel x:Name="Options">
+      <TextBlock Text="延展内容" Margin="0,0,0,8" FontWeight="SemiBold"/>
+      <ComboBox x:Name="Kind" SelectedIndex="0" Height="35" Style="{StaticResource Field}">
+       <ComboBoxItem Content="背景延展"/><ComboBoxItem Content="主体延展"/>
+      </ComboBox>
+      <TextBlock Text="原图位置" Margin="0,17,0,8" FontWeight="SemiBold"/>
+      <ComboBox x:Name="Place" Height="35" Style="{StaticResource Field}" SelectionChanged="PositionChanged"/>
+      <CheckBox x:Name="Fine" Content="精细补边" Foreground="#E4DFFF" Margin="0,16,0,0" VerticalContentAlignment="Center"
+                ToolTip="按边缘分段生成，适合窗框、手部和复杂纹理。取消勾选可快速生成。"/>
+      <TextBlock x:Name="FineInfo" Foreground="#A8ACBE" FontSize="12" Margin="0,5,0,0" TextWrapping="Wrap"/>
+      <TextBlock Text="补充描述（可选）" FontWeight="SemiBold" Margin="0,17,0,8"/>
+      <Border Background="#191A24" BorderBrush="#434354" BorderThickness="1" CornerRadius="7" Padding="10,0">
+       <TextBox x:Name="Hint" Height="34" Background="Transparent" BorderThickness="0" VerticalContentAlignment="Center" Foreground="#EEEFFF" CaretBrush="White" MaxLength="160" ToolTip="例如 sunset sky, soft clouds，建议使用英文描述新增区域"/>
+      </Border>
+      <TextBlock x:Name="HintHelp" TextWrapping="Wrap" FontSize="12" Foreground="#9B9FAF" Margin="0,6,0,0"/>
+      <TextBlock x:Name="SizeInfo" TextWrapping="Wrap" Foreground="#B4B6C9" Margin="0,18,0,0" LineHeight="22" FontSize="13"/>
+     </StackPanel>
+     </ScrollViewer>
+    </DockPanel>
+   </Border>
+  </Grid>
+  <DockPanel Grid.Row="2" Margin="0,12,0,0">
+   <Button x:Name="Use" DockPanel.Dock="Right" Click="Apply" Background="#B7A7FF" Foreground="#211B35" Padding="16,7" IsEnabled="False" VerticalAlignment="Center"/>
+   <Button x:Name="Keep" DockPanel.Dock="Right" Content="存入图库" Click="Save" Margin="0,0,9,0" IsEnabled="False" VerticalAlignment="Center"/>
+   <Button x:Name="Undo" DockPanel.Dock="Right" Content="撤回应用" Click="Revert" Margin="0,0,9,0" IsEnabled="False" VerticalAlignment="Center"/>
+   <TextBlock x:Name="Note" Foreground="#B6BBCE" VerticalAlignment="Center" Margin="0,0,12,0" TextWrapping="Wrap" MaxHeight="46" FontSize="13" Text="灰色部分将由本地模型补齐。"/>
+  </DockPanel>
+ </Grid>
+</Window>
