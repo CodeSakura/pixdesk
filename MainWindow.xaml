@@ -63,7 +63,7 @@
   </Style>
  </Window.Resources>
  <Grid>
-  <Grid.RowDefinitions><RowDefinition Height="74"/><RowDefinition/><RowDefinition Height="158"/><RowDefinition Height="36"/></Grid.RowDefinitions>
+  <Grid.RowDefinitions><RowDefinition Height="74"/><RowDefinition/><RowDefinition Height="175"/><RowDefinition Height="36"/></Grid.RowDefinitions>
   <Border BorderThickness="0,0,0,1" BorderBrush="{StaticResource Line}" Background="#18191F" Padding="25,0">
    <DockPanel VerticalAlignment="Center">
     <StackPanel Orientation="Horizontal" Margin="0,0,44,0">
@@ -179,18 +179,58 @@
 
   <Border Grid.Row="2" Background="#18191F" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Line}" Padding="25,0">
    <Grid>
-    <Grid.RowDefinitions><RowDefinition Height="51"/><RowDefinition Height="94"/></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="51"/><RowDefinition Height="112"/></Grid.RowDefinitions>
     <DockPanel VerticalAlignment="Center">
-     <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="OpenDownloads" ToolTip="在资源管理器打开下载目录" Content="下载目录"/>
-     <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="OpenLikes" ToolTip="在资源管理器打开喜爱目录" Content="喜爱目录"/>
-     <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="ImportFolder" Content="导入文件夹"/>
-     <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" Foreground="#C8BBFF" Click="Import" Content="＋ 导入图片"/>
-     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-      <TextBlock Text="本地图库" FontWeight="SemiBold" FontSize="16"/>
-      <Button x:Name="FolderButton" Click="OpenPicker" Padding="10,4" Margin="14,0,0,0" Height="31" Background="#302C44" Foreground="#D3C9FF" ToolTip="按文件夹、画师或作品筛选">
+     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+      <Border Width="1" Height="26" Background="#30313C" Margin="8,0"/>
+      <Button x:Name="ImportButton" Style="{StaticResource Flat}" Click="ToggleImportMenu" Foreground="#C8BBFF" ToolTip="把本机图片或文件夹加入图库">
+       <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE710;" FontSize="13" Margin="0,0,6,0"/><TextBlock Text="导入"/><Path Data="M0,0 L4,4 8,0" Stroke="#C7BDFB" StrokeThickness="1.4" Margin="7,0,0,0" VerticalAlignment="Center"/></StackPanel>
+      </Button>
+      <Popup x:Name="ImportMenu" PlacementTarget="{Binding ElementName=ImportButton}" Placement="Top" VerticalOffset="-6" AllowsTransparency="True" StaysOpen="False">
+       <Border CornerRadius="11" Background="#20212B" BorderThickness="1" BorderBrush="#504D64" Padding="7">
+        <StackPanel Width="176">
+         <Button Style="{StaticResource Flat}" HorizontalContentAlignment="Left" Content="导入图片…" Click="Import"/>
+         <Button Style="{StaticResource Flat}" HorizontalContentAlignment="Left" Content="导入文件夹…" Click="ImportFolder"/>
+         <Button Style="{StaticResource Flat}" HorizontalContentAlignment="Left" Content="粘贴 Pixiv 链接" Click="FocusUrl"/>
+        </StackPanel>
+       </Border>
+      </Popup>
+      <Button x:Name="FolderMenuButton" Style="{StaticResource Flat}" Click="ToggleFolderMenu" ToolTip="在资源管理器打开图库目录">
+       <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE8B7;" FontSize="13" Margin="0,0,6,0"/><TextBlock Text="目录"/><Path Data="M0,0 L4,4 8,0" Stroke="#C7BDFB" StrokeThickness="1.4" Margin="7,0,0,0" VerticalAlignment="Center"/></StackPanel>
+      </Button>
+      <Popup x:Name="FolderMenu" PlacementTarget="{Binding ElementName=FolderMenuButton}" Placement="Top" VerticalOffset="-6" AllowsTransparency="True" StaysOpen="False">
+       <Border CornerRadius="11" Background="#20212B" BorderThickness="1" BorderBrush="#504D64" Padding="7">
+        <StackPanel Width="176">
+         <Button Style="{StaticResource Flat}" HorizontalContentAlignment="Left" Content="下载目录" Click="OpenDownloads"/>
+         <Button Style="{StaticResource Flat}" HorizontalContentAlignment="Left" Content="喜爱目录" Click="OpenLikes"/>
+         <Button Style="{StaticResource Flat}" HorizontalContentAlignment="Left" Content="最近删除" Click="OpenBin"/>
+         <Button Style="{StaticResource Flat}" HorizontalContentAlignment="Left" Content="图库根目录" Click="OpenRoot"/>
+        </StackPanel>
+       </Border>
+      </Popup>
+      <Button Style="{StaticResource Flat}" Click="ShowGallery" Foreground="#CFC4FF" ToolTip="按套图浏览、批量整理和恢复图片  Ctrl+G">
+       <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xECA5;" Margin="0,0,6,0"/><TextBlock Text="图库管理"/></StackPanel>
+      </Button>
+     </StackPanel>
+     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
+      <Button x:Name="SetBack" Style="{StaticResource Flat}" Click="PreviousSet" Content="&#xE76B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Padding="8,3" ToolTip="上一个套图"/>
+      <Border Background="#23242E" BorderThickness="1" BorderBrush="#3C3D4C" CornerRadius="7" Padding="11,5" Margin="3,0" MinWidth="164" MaxWidth="320">
+       <DockPanel>
+        <TextBlock x:Name="SetCount" DockPanel.Dock="Right" Margin="10,0,0,0" Foreground="#CBC1FF" FontSize="12" VerticalAlignment="Center"/>
+        <TextBlock x:Name="SetLabel" Text="未选择套图" Foreground="#E3E4F0" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="当前套图（同一下载文件夹或作品号）"/>
+       </DockPanel>
+      </Border>
+      <Button x:Name="SetForward" Style="{StaticResource Flat}" Click="NextSet" Content="&#xE76C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Padding="8,3" ToolTip="下一个套图"/>
+      <Border Width="1" Height="26" Background="#30313C" Margin="12,0"/>
+      <Button x:Name="LikedOnly" Style="{StaticResource Flat}" Click="ShowLikes" Foreground="#FFA7C7" ToolTip="直接筛选喜爱，再点返回"/>
+     </StackPanel>
+     <Grid VerticalAlignment="Center">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto" MaxWidth="212"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <TextBlock VerticalAlignment="Center" Text="本地图库" FontWeight="SemiBold" FontSize="16"/>
+      <Button x:Name="FolderButton" Grid.Column="1" HorizontalAlignment="Left" Click="OpenPicker" Padding="10,4" Margin="14,0,0,0" Height="31" Background="#302C44" Foreground="#D3C9FF" ToolTip="按文件夹、画师或作品筛选">
        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
         <TextBlock Style="{StaticResource Glyph}" Text="&#xE8B7;" FontSize="14"/>
-        <TextBlock x:Name="FilterLabel" Margin="8,0,10,0" Text="全部文件夹" MaxWidth="145" TextTrimming="CharacterEllipsis" FontSize="13" VerticalAlignment="Center"/>
+        <TextBlock x:Name="FilterLabel" Margin="8,0,10,0" Text="全部文件夹" MaxWidth="104" TextTrimming="CharacterEllipsis" FontSize="13" VerticalAlignment="Center"/>
         <Path Data="M0,0 L4,4 8,0" VerticalAlignment="Center" Stroke="#C7BDFB" StrokeThickness="1.5"/>
        </StackPanel>
       </Button>
@@ -237,14 +277,36 @@
         </StackPanel>
        </Border>
       </Popup>
-      <TextBlock x:Name="Count" Foreground="{StaticResource Muted}" Margin="11,0,0,0" VerticalAlignment="Center" FontSize="13"/>
-      <Button x:Name="LikedOnly" Style="{StaticResource Flat}" Click="ShowLikes" Margin="8,0,0,0" Foreground="#FFA7C7" ToolTip="直接筛选喜爱，再点返回"/>
-      <Button Style="{StaticResource Flat}" Click="ShowGallery" Foreground="#CFC4FF" ToolTip="网格浏览、批量操作和恢复图片  Ctrl+G">
-       <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xECA5;" Margin="0,0,6,0"/><TextBlock Text="图库管理"/></StackPanel>
-      </Button>
-     </StackPanel>
+      <TextBlock Grid.Column="2" x:Name="Count" Foreground="{StaticResource Muted}" Margin="11,0,0,0" VerticalAlignment="Center" FontSize="13"/>
+     </Grid>
     </DockPanel>
-    <ListBox x:Name="Photos" Grid.Row="1" SelectionChanged="SelectPhoto" PreviewMouseWheel="ScrollList" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+    <ListBox x:Name="Photos" Grid.Row="1" ScrollViewer.HorizontalScrollBarVisibility="Auto" VirtualizingPanel.ScrollUnit="Pixel" SelectionChanged="SelectPhoto" PreviewMouseWheel="ScrollList" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+     <ListBox.Resources>
+      <sys:Double xmlns:sys="clr-namespace:System;assembly=mscorlib" x:Key="{x:Static SystemParameters.HorizontalScrollBarButtonWidthKey}">80</sys:Double>
+      <Style TargetType="ScrollBar">
+       <Setter Property="Height" Value="18"/>
+       <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="ScrollBar">
+         <Grid Background="Transparent">
+          <Border Background="#30313E" CornerRadius="4" Height="8"/>
+          <Track x:Name="PART_Track" Orientation="Horizontal">
+           <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageLeftCommand" Opacity="0" Focusable="False"/></Track.DecreaseRepeatButton>
+           <Track.Thumb><Thumb Cursor="SizeWE" ToolTip="左右拖动浏览图库">
+            <Thumb.Template><ControlTemplate TargetType="Thumb">
+             <Border Background="Transparent"><Border x:Name="Grip" Background="#8279AE" Height="9" CornerRadius="5"/></Border>
+             <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Background" Value="#C7B8FF"/></Trigger>
+              <Trigger Property="IsDragging" Value="True"><Setter TargetName="Grip" Property="Background" Value="#C7B8FF"/></Trigger>
+             </ControlTemplate.Triggers>
+            </ControlTemplate></Thumb.Template>
+           </Thumb></Track.Thumb>
+           <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageRightCommand" Opacity="0" Focusable="False"/></Track.IncreaseRepeatButton>
+          </Track>
+         </Grid>
+        </ControlTemplate>
+       </Setter.Value></Setter>
+      </Style>
+     </ListBox.Resources>
      <ListBox.ItemTemplate><DataTemplate>
       <Grid Width="132" Height="81" ToolTip="{Binding Info}">
        <Border CornerRadius="5"><Border.Background><ImageBrush ImageSource="{Binding Thumb,IsAsync=True}" Stretch="UniformToFill"/></Border.Background></Border>

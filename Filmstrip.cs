@@ -16,20 +16,56 @@ public partial class MainWindow
     string scope=All, beforeLikes=All;
     List<Scope> choices=[];
     ListCollectionView strip=null!;
+    List<LibraryRow>? rows;
+    int rowsStamp=-1;
+    string? stepFrame;
     bool changingView;
     Photo? At(int index)=>index>=0 && index<Photos.Items.Count?Photos.Items[index] as Photo:null;
 
-    bool VisibleInStrip(object value)
+    // 套图 rows of the current scope, rebuilt only when the strip membership changes.
+    List<LibraryRow> Rows()
     {
-        var p=(Photo)value;
-        return scope switch {
+        if(strip==null) return [];
+        if(rows==null || rowsStamp!=photos.Count)
+        {
+            rows=LibraryRows.Build(strip.Cast<Photo>(),false).ToList();
+            rowsStamp=photos.Count;
+        }
+        return rows??[];
+    }
+    void InvalidateRows(){rows=null;rowsStamp=-1;}
+    LibraryRow? CurrentSet=>Current is {} photo?Rows().FirstOrDefault(r=>r.Files.Contains(photo)):null;
+    void PreviousSet(object sender,RoutedEventArgs e)=>StepSet(-1);
+    void NextSet(object sender,RoutedEventArgs e)=>StepSet(1);
+    // Step through the sets of the filter the user is browsing. Stepping narrows the strip
+    // to one set, so the direction is kept against the filter it started from.
+    void StepSet(int delta)
+    {
+        string frame=stepFrame??scope;
+        var sets=LibraryRows.Build(photos.Where(p=>MatchesScope(frame,p)),false);
+        if(sets.Length==0)return;
+        int at=Current is {} photo?Array.FindIndex(sets,r=>r.Files.Any(p=>PathOrder.Equals(p.FullPath,photo.FullPath))):-1;
+        var target=at<0?sets[delta>0?0:sets.Length-1]:sets[Math.Clamp(at+delta,0,sets.Length-1)];
+        SwitchTo(SetScope(target),target.Files[0],fallback:false);
+        stepFrame=frame;
+    }
+    static string SetScope(LibraryRow row)=>
+        row.Key.StartsWith("work:",StringComparison.Ordinal)?"post:"+row.Files[0].WorkId:
+        row.Key.StartsWith("like:",StringComparison.Ordinal)?Likes:
+        FolderKey(Path.GetDirectoryName(row.Cover.FullPath)!);
+
+    bool MatchesScope(string key,Photo p)
+    {
+        return key switch {
             All=>true, Likes=>p.IsLiked, Downloads=>p.Downloaded,
             Imports=>!p.Sample && !p.InLikes && !p.Downloaded,
-            _ when scope.StartsWith("artist:")=>p.Downloaded && p.Metadata?.UserId==scope[7..],
-            _ when scope.StartsWith("post:")=>p.Downloaded && p.WorkId==scope[5..],
-            _=>scope.StartsWith("dir:") && PathOrder.Equals(scope[4..],DirectoryOf(p))
+            _ when key.StartsWith("artist:")=>p.Downloaded && p.Metadata?.UserId==key[7..],
+            _ when key.StartsWith("post:")=>p.Downloaded && p.WorkId==key[5..],
+            _ when key.StartsWith("like:")=>p.InLikes,
+            _=>key.StartsWith("dir:") && PathOrder.Equals(key[4..],DirectoryOf(p))
         };
     }
+    bool VisibleInStrip(object value)=>MatchesScope(scope,(Photo)value);
 
     List<Scope> BuildScopes()
     {
@@ -90,10 +126,17 @@ public partial class MainWindow
         try { if(File.Exists(LastView)) key=File.ReadAllText(LastView).Trim(); } catch(IOException){}
         SwitchTo(key,persist:false);
     }
-    void SwitchTo(string key,Photo? select=null,int index=0,bool persist=true)
+    void SwitchTo(string key,Photo? select=null,int index=0,bool persist=true,bool fallback=true)
     {
+        InvalidateRows();
+        stepFrame=null;
         var entries=BuildScopes();
-        var target=entries.Find(s=>PathOrder.Equals(s.Key,key))??entries[0];
+        // Stepping can land on a folder the picker does not list (built-in sample, liked
+        // copies, the download root). Build the entry for it instead of dropping the filter.
+        var target=entries.Find(s=>PathOrder.Equals(s.Key,key))
+            ??FolderEntry(key)
+            ??(fallback?entries[0]:null);
+        if(target==null)return;
         if(target.Key==Likes && scope!=Likes) beforeLikes=scope;
         scope=target.Key;
         FilterLabel.Text=target.Label;
@@ -129,6 +172,15 @@ public partial class MainWindow
             try {Storage.Write(LastView,scope);}
             catch(Exception e) when(e is IOException or UnauthorizedAccessException){ Status.Text="未记住当前文件夹 · "+e.Message; }
         }
+    }
+    Scope? FolderEntry(string key)
+    {
+        if(!key.StartsWith("dir:",StringComparison.Ordinal))return null;
+        string dir=key[4..];
+        var files=photos.Where(p=>PathOrder.Equals(dir,DirectoryOf(p))).ToArray();
+        if(files.Length==0)return null;
+        string leaf=Path.GetFileName(dir);
+        return new(key,"文件夹",leaf.Length==0?dir:leaf,files.Length,dir);
     }
     sealed class PageOrder:System.Collections.IComparer
     {

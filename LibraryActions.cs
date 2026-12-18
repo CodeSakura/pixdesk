@@ -26,6 +26,7 @@ public partial class MainWindow
                 if(await Task.Run(()=>api.Metadata(id,ct),ct)!=null)
                 {
                     foreach(var item in photos.Where(p=>p.WorkId==id)) item.NotifyPost();
+                    InvalidateRows();
                     if(scope.StartsWith("post:") || scope.StartsWith("artist:"))SyncStrip();
                     if(Current is {} photo && photo.WorkId==id){PhotoName.Text=photo.Caption;PhotoName.ToolTip=photo.Info;}
                     foreach(Window window in OwnedWindows) if(window is GalleryWindow g) g.RefreshCategories();
@@ -39,6 +40,8 @@ public partial class MainWindow
     }
 
     void OpenLikes(object sender,RoutedEventArgs e)=>OpenFolder(Library.Likes);
+    void OpenBin(object sender,RoutedEventArgs e)=>OpenFolder(Library.Bin);
+    void OpenRoot(object sender,RoutedEventArgs e)=>OpenFolder(Library.Root);
     internal static void OpenFolder(string folder)
     {
         Directory.CreateDirectory(folder);
@@ -59,11 +62,18 @@ public partial class MainWindow
         if(scope==Likes)SyncStrip();
         RefreshCounts();
     }
-    void Forget(Photo p){ known.Remove(p.FullPath);photos.Remove(p); }
+    internal void Forget(Photo p){ known.Remove(p.FullPath);photos.Remove(p);InvalidateRows(); }
     void RefreshCounts()
     {
         if(!IsInitialized)return;
-        Count.Text=$"{Photos.Items.Count} 张";
+        // The strip reports both units: single pictures and the sets they belong to.
+        var sets=Rows();
+        var row=CurrentSet;
+        Count.Text=$"{Photos.Items.Count} 张  ·  {sets.Count} 套";
+        SetLabel.Text=row?.Title??(sets.Count==0?"暂无套图":"未选择套图");
+        SetLabel.ToolTip=row?.Hint??"当前套图（同一下载文件夹或作品号）";
+        SetCount.Text=row==null?$"{sets.Count} 套":$"{row.Count} 张";
+        SetBack.IsEnabled=SetForward.IsEnabled=sets.Count>0;
         NoPhotos.Visibility=Photos.Items.Count==0?Visibility.Visible:Visibility.Collapsed;
         NoPhotosText.Text=scope==Likes?"还没有喜爱的图片":"这个文件夹暂无图片";
         LikedOnly.Content="♥  喜爱  "+photos.Count(p=>p.IsLiked);
@@ -75,6 +85,9 @@ public partial class MainWindow
         RemoveButton.IsEnabled=Current is {Sample:false} && !managing;
     }
     void ShowGallery(object sender,RoutedEventArgs e)=>OpenGallery(0);
+    void ToggleImportMenu(object sender,RoutedEventArgs e)=>ImportMenu.IsOpen=!ImportMenu.IsOpen;
+    void ToggleFolderMenu(object sender,RoutedEventArgs e)=>FolderMenu.IsOpen=!FolderMenu.IsOpen;
+    void FocusUrl(object sender,RoutedEventArgs e){ImportMenu.IsOpen=false;Url.Focus();}
     void OpenGallery(int filter)
     {
         if(managing)return;

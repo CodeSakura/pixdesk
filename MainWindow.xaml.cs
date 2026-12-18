@@ -11,7 +11,7 @@ namespace PixDesk;
 
 public partial class MainWindow : Window
 {
-    readonly ObservableCollection<Photo> photos=new();
+    internal readonly ObservableCollection<Photo> photos=new();
     readonly Dictionary<string,Photo> known=new(StringComparer.OrdinalIgnoreCase);
     Dimensions original;
     PicturePipeline.PictureKey currentKey;
@@ -118,7 +118,7 @@ public partial class MainWindow : Window
         ShowSchedule();
     }
 
-    void Add(IEnumerable<string> files,bool top=true)
+    internal void Add(IEnumerable<string> files,bool top=true)
     {
         Photo? first=null;
         var save=new List<string>();
@@ -134,6 +134,7 @@ public partial class MainWindow : Window
             }
             first??=photo;
         }
+        InvalidateRows();
         RefreshCounts();
         if(top && save.Count>0) SaveIndex();
         if(top && first!=null) Select(first);

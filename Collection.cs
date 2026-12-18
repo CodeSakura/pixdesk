@@ -113,6 +113,7 @@ internal static class Storage
     public static List<Removed> History()
     {
         var list=new List<Removed>();
+        if(!Directory.Exists(Library.Bin)) return list;
         foreach(var d in Directory.EnumerateDirectories(Library.Bin))
         {
             var path=Path.Combine(d,"item.json");

@@ -190,19 +190,48 @@ internal static class Checks
                 await Task.Delay(200);
                 Snapshot("settings",settings);
                 settings.Close();
-                var gallery=new GalleryWindow(window,new System.Collections.ObjectModel.ObservableCollection<Photo>(photos),0){Left=-24000,Top=-24000,WindowStartupLocation=WindowStartupLocation.Manual};
+                // Share the live collection: this is what OpenGallery does, and the layer must
+                // follow photos that leave the library.
+                var gallery=new GalleryWindow(window,window.photos,0){Left=-24000,Top=-24000,WindowStartupLocation=WindowStartupLocation.Manual};
                 gallery.Show();
                 await Task.Delay(400);
                 Snapshot("gallery",gallery);
-                Require(gallery.Cards.Items.Count==3,"show gallery");
+                // Three pages of one work collapse into a single 套图 row.
+                Require(gallery.Cards.Items.Count==1 && gallery.Cards.Items[0] is LibraryRow,"show gallery sets");
+                Require(((LibraryRow)gallery.Cards.Items[0]).Count==3,"set grouping");
                 gallery.Authors.SelectedIndex=1;
-                gallery.Titles.SelectedIndex=1;
                 gallery.Search.Text="青空";
-                Require(gallery.Cards.Items.Count==3,"author + work filter");
+                Require(gallery.Cards.Items.Count==1,"author filter");
                 gallery.Search.Text="000-no-match";
                 Require(gallery.Cards.Items.Count==0,"search filter");
+                gallery.Search.Text="青空";
+                var row=(LibraryRow)gallery.Cards.Items[0];
+                gallery.OpenRow(row);
+                await Task.Delay(250);
+                Require(gallery.Cards.Items.Count==3 && gallery.Back.Visibility==Visibility.Visible,"set layer");
+                Snapshot("set-layer",gallery);
+                gallery.Cards.SelectAll();
+                Require(gallery.Love.IsEnabled && gallery.ToEditor.IsEnabled==false,"set layer actions");
+                gallery.Cards.UnselectAll();
+                // A photo removed from the library must disappear from the open set too.
+                var dropped=row.Files[0];
+                window.Forget(dropped);
+                gallery.RefreshCategories();
+                await Task.Delay(150);
+                Require(gallery.Cards.Items.Count==2 && !gallery.Cards.Items.Contains(dropped),"removed photo left in set layer");
+                window.Add([dropped.FullPath],false);
+                gallery.RefreshCategories();
+                Require(gallery.Cards.Items.Count==3,"set layer restored");
+                gallery.Views.SelectedIndex=2;
+                await Task.Delay(180);
+                Require(gallery.Cards.Items.Count==0 && gallery.Empty.Text=="没有匹配的文件夹","filtered local view copy");
+                gallery.Search.Text="";
+                await Task.Delay(150);
+                Require(gallery.Cards.Items.Count==0 && gallery.Empty.Text=="还没有导入的图片","empty local view");
+                gallery.Views.SelectedIndex=0;
+                await Task.Delay(120);
                 gallery.Close();
-                log.WriteLine("PASS gallery, search, artist/title, settings UI");
+                log.WriteLine("PASS gallery set rows, set layer, search, artist filter, settings UI");
                 if(window.Displays.Items.Count>1) window.Displays.SelectedIndex=1;
                 window.Width=982;window.Height=680;
                 await Task.Delay(180);
@@ -217,6 +246,7 @@ internal static class Checks
                 await window.CheckResume(log);
                 await window.CheckExpansionWindow(log,Snapshot,args.Contains("--outpaint"),args.Contains("--illustrious"));
                 if(args.Contains("--timer")) await window.TestTimer(log);
+                await window.CheckDownloadSets(log,Snapshot,args.Contains("--recycle-test"));
                 window.Close();
             };
             return app.Run(window);
@@ -455,7 +485,76 @@ public partial class MainWindow
         Check(File.ReadAllText(LastView)==scope && Photos.Items.Count==2,"restart key");
         SwitchTo(All);
         Check(Photos.Items.Count==7 && photos.Count==7,"all images");
-        log.WriteLine("PASS inline folder scope, duplicate names, search, author, post, arrows, like/unlike, restore, persisted view");
+        // The strip reports and steps through sets: one work plus three local folders.
+        var sets=Rows();
+        Check(sets.Count==4 && Count.Text=="7 张  ·  4 套","strip set count");
+        SwitchTo(All,sets[0].Files[0]);
+        Check(CurrentSet!.Key==sets[0].Key,"current set in strip");
+        NextSet(this,new RoutedEventArgs());
+        Check(CurrentSet!.Key==sets[1].Key && Photos.Items.Count==sets[1].Count && scope!=All,"next set narrows the strip");
+        NextSet(this,new RoutedEventArgs());
+        Check(CurrentSet!.Key==sets[2].Key && Photos.Items.Count==sets[2].Count,"next set keeps its frame");
+        PreviousSet(this,new RoutedEventArgs());
+        Check(CurrentSet!.Key==sets[1].Key && Photos.Items.Count==sets[1].Count,"previous set");
+        log.WriteLine("PASS inline folder scope, duplicate names, search, author, post, arrows, like/unlike, restore, persisted view, set stepping");
+    }
+    internal async Task CheckDownloadSets(TextWriter log,Action<string,Window?> snapshot,bool recycle)
+    {
+        if(!IsChecking || Library.Sandbox==null)throw new Exception("Sandbox required");
+        var sets=new List<DownloadSet>();
+        for(int i=0;i<3;i++)
+        {
+            var post=new Post((800+i).ToString(),"1234","测试画师","PixDesk-test-"+i,8);
+            Catalog.Save(post);
+            var path=Directory.CreateDirectory(post.Folder(Library.Downloads)).FullName;
+            for(int page=0;page<8;page++)File.Copy("test.png",Path.Combine(path,$"{post.Id}_p{page}.png"));
+            Add(Directory.GetFiles(path),false);
+            sets.Add(DownloadSet.Group(photos.Where(x=>x.WorkId==post.Id)).Single());
+        }
+        SwitchTo(All);
+        await Task.Delay(180);
+        T? Child<T>(DependencyObject obj) where T:DependencyObject
+        {
+            if(obj is T found)return found;
+            for(int i=0;i<VisualTreeHelper.GetChildrenCount(obj);i++)
+                if(Child<T>(VisualTreeHelper.GetChild(obj,i)) is {} child)return child;
+            return null;
+        }
+        var view=Child<System.Windows.Controls.ScrollViewer>(Photos)!;
+        var bar=view.Template.FindName("PART_HorizontalScrollBar",view) as System.Windows.Controls.Primitives.ScrollBar;
+        if(view.ScrollableWidth<100 || bar==null || bar.Visibility!=Visibility.Visible)throw new Exception($"missing scroll bar {view.ScrollableWidth} {bar?.Visibility}");
+        var thumb=Child<System.Windows.Controls.Primitives.Thumb>(bar)!;
+        void Drag(double distance)
+        {
+            thumb.RaiseEvent(new System.Windows.Controls.Primitives.DragStartedEventArgs(0,0){RoutedEvent=System.Windows.Controls.Primitives.Thumb.DragStartedEvent});
+            thumb.RaiseEvent(new System.Windows.Controls.Primitives.DragDeltaEventArgs(distance,0){RoutedEvent=System.Windows.Controls.Primitives.Thumb.DragDeltaEvent});
+            thumb.RaiseEvent(new System.Windows.Controls.Primitives.DragCompletedEventArgs(distance,0,false){RoutedEvent=System.Windows.Controls.Primitives.Thumb.DragCompletedEvent});
+        }
+        Drag(view.ActualWidth);await Task.Delay(150);
+        if(Math.Abs(view.HorizontalOffset-view.ScrollableWidth)>1)throw new Exception("right end");
+        snapshot("strip",null);
+        Drag(-view.ActualWidth);await Task.Delay(150);
+        if(view.HorizontalOffset!=0)throw new Exception("left end");
+        var dialog=new GalleryWindow(this,photos,0){Left=-24000,Top=-24000,WindowStartupLocation=WindowStartupLocation.Manual};
+        dialog.Show();dialog.Search.Text="测试画师";dialog.Cards.SelectAll();
+        await Task.Delay(200);
+        if(dialog.Cards.SelectedItems.Count!=3 || !dialog.EraseSets.IsEnabled)throw new Exception("set selection");
+        snapshot("sets",dialog);
+        dialog.Close();
+        Storage.Like(sets[0].Cover);
+        string keep=Path.Combine(sets[1].Folder,"unrelated.txt");
+        File.WriteAllText(keep,"keep");
+        await DeleteDownloads(sets.Take(2).ToArray(),true,this);
+        if(Directory.Exists(sets[0].Folder) || !File.Exists(sets[0].Cover.CopyPath) ||
+            !File.Exists(keep) || !File.Exists(sets[1].Cover.FullPath) || photos.Any(x=>x.WorkId=="800" && !x.InLikes))
+            throw new Exception("folder deletion or guard");
+        if(recycle)
+        {
+            var msg=await DeleteDownloads([sets[2]],false,this);
+            if(Directory.Exists(sets[2].Folder))throw new Exception(msg);
+            log.WriteLine("PASS Windows recycle request");
+        }
+        log.WriteLine("PASS strip endpoints, set selection, permanent delete, unrelated file guard and favorite copy");
     }
     internal async Task TestTimer(TextWriter log)
     {
