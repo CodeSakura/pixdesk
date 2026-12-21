@@ -31,6 +31,7 @@ public partial class GalleryWindow : Window
         photos=items;host=main;Owner=main;
         InitializeComponent();
         Resources.MergedDictionaries.Add(main.Resources);
+        Theme.Attach(this);
         Width=Math.Min(Width,SystemParameters.WorkArea.Width-30);
         Height=Math.Min(Height,SystemParameters.WorkArea.Height-30);
         Closing+=(_,e)=>e.Cancel=busy;
@@ -105,7 +106,7 @@ public partial class GalleryWindow : Window
     {
         string query=Search.Text.Trim();
         bool Match(string s)=>s.Contains(query,StringComparison.OrdinalIgnoreCase);
-        bool MatchPhoto(Photo p)=>Match($"{p.Artist} {p.Metadata?.UserId} {p.Title} {p.Name} {p.WorkId}");
+        bool MatchPhoto(Photo p)=>Match($"{p.Artist} {p.Metadata?.UserId} {p.Title} {p.Name} {p.WorkId} {string.Join(" ",PhotoIndex.Get(p.FullPath).Tags??[])}");
         bool Searchable=query.Length>0;
         Cards.ItemsSource=null;
         ViewTitle.Text=Layer?ViewName+"   ›   "+open!.Title:ViewName;
@@ -255,12 +256,57 @@ public partial class GalleryWindow : Window
     void OpenSelected(object sender,RoutedEventArgs e)
     {
         if(Layer && open!=null){OpenFolder(Path.GetDirectoryName(open.Cover.FullPath)!);return;}
-        if(view==View.Bin){OpenFolder(Library.Bin);return;}
+        if(view==View.Bin){OpenFolder(Cards.SelectedItem is Removed r?Path.GetDirectoryName(r.Source)!:Library.Root);return;}
         var sets=Cards.SelectedItems.OfType<LibraryRow>().ToArray();
         foreach(var row in sets.Take(4))OpenFolder(Path.GetDirectoryName(row.Cover.FullPath)!);
-        if(sets.Length==0)OpenFolder(view switch{View.Likes=>Library.Likes,View.Local=>Library.Root,_=>Library.Downloads});
+        if(sets.Length==0)OpenFolder(view switch{View.Likes=>Library.Root,View.Local=>Library.Root,_=>Library.Downloads});
     }
-    void Root(object sender,RoutedEventArgs e)=>OpenFolder(view switch{View.Likes=>Library.Likes,View.Local=>Library.Root,View.Bin=>Library.Bin,_=>Library.Downloads});
+    void Root(object sender,RoutedEventArgs e)=>OpenFolder(view switch{View.Likes=>Library.Root,View.Local=>Library.Root,View.Bin=>Library.Bin,_=>Library.Downloads});
+    // Show one picture, one set folder or one recycle entry in Explorer with it selected.
+    void RevealCard(object sender,RoutedEventArgs e)
+    {
+        var photo=(sender as FrameworkElement)?.DataContext as Photo ?? Cards.SelectedItem as Photo;
+        if(photo==null)return;
+        try {PixDesk.Reveal.Show(photo.FullPath);Report(photo.Name);}
+        catch(Exception ex){Report(ex.Message);}
+    }
+    void RevealCardFolder(object sender,RoutedEventArgs e)
+    {
+        var photo=(sender as FrameworkElement)?.DataContext as Photo ?? Cards.SelectedItem as Photo;
+        if(photo==null)return;
+        OpenFolder(Path.GetDirectoryName(photo.FullPath)!);
+    }
+    void RevealSet(object sender,RoutedEventArgs e)
+    {
+        var row=(sender as FrameworkElement)?.DataContext as LibraryRow ?? Cards.SelectedItem as LibraryRow;
+        if(row==null)return;
+        try {PixDesk.Reveal.Show(Path.GetDirectoryName(row.Cover.FullPath)!);Report(row.Title);}
+        catch(Exception ex){Report(ex.Message);}
+    }
+    void RevealRemoved(object sender,RoutedEventArgs e)
+    {
+        var item=(sender as FrameworkElement)?.DataContext as Removed ?? Cards.SelectedItem as Removed;
+        if(item==null)return;
+        try {PixDesk.Reveal.Show(item.Source);Report(item.Name);}
+        catch(Exception ex){Report(ex.Message);}
+    }
+    void RevealCurrent()
+    {
+        string? path=open!=null?open.Cover.FullPath:Cards.SelectedItem switch
+        {
+            Photo photo=>photo.FullPath,
+            LibraryRow row=>Path.GetDirectoryName(row.Cover.FullPath),
+            Removed item=>item.Source,
+            _=>null
+        };
+        if(path==null)return;
+        try {PixDesk.Reveal.Show(path);Report(Path.GetFileName(path));}
+        catch(Exception ex){Report(ex.Message);}
+    }
+    void Report(string message)
+    {
+        if(Layer)Note.Text=message; else RowsNote.Text=message;
+    }
     async void Heart(object sender,RoutedEventArgs e)
     {
         if(((Button)sender).DataContext is Photo p) await Change(p.IsLiked?ActionKind.Unlike:ActionKind.Like,[p]);
@@ -335,7 +381,7 @@ public partial class GalleryWindow : Window
         string names=string.Join("\n",batch.Take(6).Select(x=>x.Artist+" / "+x.Title));
         if(batch.Length>6)names+=$"\n…另有 {batch.Length-6} 套";
         string skipped=batch.Length<picked.Length?$"\n（{picked.Length-batch.Length} 套会跳过：{blocked.FirstOrDefault()??"不是下载文件夹"}）":"";
-        string prompt=$"将选中的 {batch.Length} 个套图文件夹（共 {batch.Sum(x=>x.Count)} 张）{action}？{skipped}\n\n{names}\n\n保留喜爱副本。"+
+        string prompt=$"将选中的 {batch.Length} 个套图文件夹（共 {batch.Sum(x=>x.Count)} 张）{action}？{skipped}\n\n{names}\n\n文件夹内已标喜爱的原图也将一并删除。"+
             (erase?"永久删除后无法恢复！":"可从 Windows 回收站还原。");
         if(MessageBox.Show(this,prompt,action,MessageBoxButton.YesNo,erase?MessageBoxImage.Warning:MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         await Run(()=>host.DeleteDownloads(batch.Select(r=>r.Set!).ToArray(),erase,this));
@@ -348,6 +394,7 @@ public partial class GalleryWindow : Window
     async void Keys(object sender,KeyEventArgs e)
     {
         if(busy || e.OriginalSource is TextBox || e.IsRepeat)return;
+        if(e.Key==Key.E && Keyboard.Modifiers==ModifierKeys.Control){e.Handled=true;RevealCurrent();return;}
         if(e.Key==Key.Escape && Layer){e.Handled=true;GoBack(sender,e);return;}
         if(view==View.Bin)return;
         if(!Layer)

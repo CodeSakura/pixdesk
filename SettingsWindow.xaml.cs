@@ -8,18 +8,22 @@ public partial class SettingsWindow : Window
     int categorySource=-1;
     readonly IReadOnlyList<Photo> photos;
     internal Playlist Plan {get;}
+    public bool RemoteEnabled=>RemoteBox.IsChecked==true;
+    public bool ForcePrivate=>RemoteEnabled && ForceBox.IsChecked==true;
     public bool KeepRunning=>Tray.IsChecked==true;
     public bool Battery=>BatteryBox.IsChecked==true;
     public bool Remember=>RememberBox.IsChecked==true;
     public bool Unique=>UniqueBox.IsChecked==true;
     public bool AutoNext=>AutoNextBox.IsChecked==true;
     public bool StartNow=>Immediate.IsChecked==true;
+    public bool AutoStart=>StartupBox.IsChecked==true;
 
     internal SettingsWindow(Display screen,Preferences prefs,IReadOnlyList<Photo> photos)
     {
         this.photos=photos; Plan=prefs.For(screen).Clone();
         InitializeComponent();
         Resources.MergedDictionaries.Add(Application.Current.MainWindow.Resources);
+        Theme.Attach(this);
         Height=Math.Min(Height,SystemParameters.WorkArea.Height-30);
         Screen.Text=screen.Label+"   ·   "+screen.Resolution;
         Enabled.IsChecked=Plan.Enabled;
@@ -28,9 +32,13 @@ public partial class SettingsWindow : Window
         Unit.SelectedIndex=u;
         Interval.Text=(Plan.Seconds/(u==2?3600:u==1?60:1)).ToString();
         Immediate.IsChecked=!Plan.Enabled;
+        PrivacyPath.Text="隐私壁纸  ·  "+PrivacyGuard.DefaultImage;
+        PrivacyPath.ToolTip=PrivacyGuard.DefaultImage;
+        RemoteBox.IsChecked=prefs.RemotePrivacy;ForceBox.IsChecked=prefs.AlwaysPrivate;
         Tray.IsChecked=prefs.Tray; RememberBox.IsChecked=prefs.RememberCrop;
         BatteryBox.IsChecked=prefs.PauseBattery; AutoNextBox.IsChecked=prefs.NextAfterLike;
         UniqueBox.IsChecked=prefs.PreventDuplicates;
+        StartupBox.IsChecked=Startup.Enabled();
         SourceBox.SelectedIndex=Plan.Source;
         Refresh();
     }
@@ -66,7 +74,7 @@ public partial class SettingsWindow : Window
         Location.Text=Plan.Folder==""?"选择图片目录":Plan.Folder;
         Location.ToolTip=Location.Text;
         Immediate.IsEnabled=Enabled.IsChecked==true;
-        SourceBox.ToolTip=Plan.Source switch{0=>Library.Likes,1=>Library.Downloads,2=>"下载和导入的图片",_=>null};
+        SourceBox.ToolTip=Plan.Source switch{0=>"已标记喜爱的原图",1=>Library.Downloads,2=>"下载和导入的图片",_=>null};
         Counts();
     }
     void Counts()
@@ -91,6 +99,8 @@ public partial class SettingsWindow : Window
             if(Plan.Enabled && Rotation.Sources(Plan,photos).Count==0){Hint.Text="图源为空，请换一个";return;}
         }
         catch(Exception ex){Hint.Text=ex.Message;return;}
+        if(RemoteEnabled && PrivacyGuard.Image==PrivacyGuard.DefaultImage)
+            try{PrivacyGuard.CacheImage();}catch(Exception ex){Hint.Text=ex.Message;return;}
         Plan.Reset(); DialogResult=true;
     }
 }

@@ -19,6 +19,12 @@ public partial class MainWindow
     List<LibraryRow>? rows;
     int rowsStamp=-1;
     string? stepFrame;
+    string? wideScope;
+    string? frameKey;
+    string? frameResolved;
+    string? frameResolvedFor;
+    int frameStamp=-1;
+    LibraryRow[] frameSets=[];
     bool changingView;
     Photo? At(int index)=>index>=0 && index<Photos.Items.Count?Photos.Items[index] as Photo:null;
 
@@ -34,20 +40,66 @@ public partial class MainWindow
         return rows??[];
     }
     void InvalidateRows(){rows=null;rowsStamp=-1;}
+    // Sets the arrows walk. Narrowing into one set (a card, the work picker, or a scope
+    // remembered from the last run) must not leave them dead, so the key falls back to the
+    // container of the current picture and finally to everything.
+    string FrameKey()
+    {
+        string watch=$"{scope}\n{photos.Count}\n{Current?.FullPath}\n{stepFrame}";
+        if(frameResolvedFor!=watch)
+        {
+            frameResolved=ResolveFrame();
+            frameResolvedFor=watch;
+        }
+        return frameResolved!;
+    }
+    string ResolveFrame()
+    {
+        if(stepFrame!=null && LibraryRows.SetCount(photos.Where(p=>MatchesScope(stepFrame,p)))>0)return stepFrame;
+        foreach(var key in Candidates())
+        {
+            if(key==null)continue;
+            if(LibraryRows.SetCount(photos.Where(p=>MatchesScope(key,p)))>1)return key;
+        }
+        return scope;
+        IEnumerable<string?> Candidates()
+        {
+            yield return scope;
+            yield return wideScope;
+            yield return Current is {InLikes:true}?Likes:null;
+            yield return Current is {Downloaded:true} && Current.Metadata?.UserId is {} author?"artist:"+author:null;
+            yield return Current is {Downloaded:true}?Downloads:null;
+            yield return Current is {Downloaded:false,InLikes:false,Sample:false}?Imports:null;
+            yield return All;
+        }
+    }
+    LibraryRow[] FrameSets()
+    {
+        string key=FrameKey();
+        if(frameKey!=key || frameStamp!=photos.Count)
+        {
+            frameSets=LibraryRows.Build(photos.Where(p=>MatchesScope(key,p)),false);
+            frameKey=key;
+            frameStamp=photos.Count;
+        }
+        return frameSets;
+    }
     LibraryRow? CurrentSet=>Current is {} photo?Rows().FirstOrDefault(r=>r.Files.Contains(photo)):null;
     void PreviousSet(object sender,RoutedEventArgs e)=>StepSet(-1);
     void NextSet(object sender,RoutedEventArgs e)=>StepSet(1);
-    // Step through the sets of the filter the user is browsing. Stepping narrows the strip
-    // to one set, so the direction is kept against the filter it started from.
+    // Step through the sets of the browsed filter. Stepping narrows the strip to one set,
+    // so the session keeps the filter it started from and wraps around at both ends.
     void StepSet(int delta)
     {
-        string frame=stepFrame??scope;
-        var sets=LibraryRows.Build(photos.Where(p=>MatchesScope(frame,p)),false);
-        if(sets.Length==0)return;
+        var sets=FrameSets();
+        int count=sets.Length;
+        if(count<2)return;
         int at=Current is {} photo?Array.FindIndex(sets,r=>r.Files.Any(p=>PathOrder.Equals(p.FullPath,photo.FullPath))):-1;
-        var target=at<0?sets[delta>0?0:sets.Length-1]:sets[Math.Clamp(at+delta,0,sets.Length-1)];
-        SwitchTo(SetScope(target),target.Files[0],fallback:false);
+        int next=at<0?delta>0?0:count-1:((at+delta)%count+count)%count;
+        var target=sets[next];
+        string frame=FrameKey();
         stepFrame=frame;
+        SwitchTo(SetScope(target),target.Files[0],fallback:false);
     }
     static string SetScope(LibraryRow row)=>
         row.Key.StartsWith("work:",StringComparison.Ordinal)?"post:"+row.Files[0].WorkId:
@@ -59,6 +111,7 @@ public partial class MainWindow
         return key switch {
             All=>true, Likes=>p.IsLiked, Downloads=>p.Downloaded,
             Imports=>!p.Sample && !p.InLikes && !p.Downloaded,
+            _ when key.StartsWith("tag:")=>PhotoIndex.Get(p.FullPath).Tags?.Contains(key[4..],PathOrder)==true,
             _ when key.StartsWith("artist:")=>p.Downloaded && p.Metadata?.UserId==key[7..],
             _ when key.StartsWith("post:")=>p.Downloaded && p.WorkId==key[5..],
             _ when key.StartsWith("like:")=>p.InLikes,
@@ -73,9 +126,11 @@ public partial class MainWindow
         var local=photos.Where(p=>!p.Downloaded && !p.InLikes && !p.Sample).ToList();
         var list=new List<Scope> {
             new(All,"全部","全部文件夹",photos.Count,"显示所有图片"),
-            new(Likes,"收藏","我的喜爱",photos.Count(p=>p.IsLiked),Library.Likes),
+            new(Likes,"收藏","我的喜爱",photos.Count(p=>p.IsLiked),"已标记喜爱的原图"),
             new(Downloads,"下载","Pixiv 下载",downloaded.Count,Library.Downloads)
         };
+        foreach(var tags in photos.SelectMany(p=>PhotoIndex.Get(p.FullPath).Tags??[]).GroupBy(t=>t,PathOrder).OrderBy(g=>g.Key))
+            list.Add(new("tag:"+tags.Key,"标签",tags.Key,tags.Count(),"标签 · "+tags.Key));
         if(local.Count>0)list.Add(new(Imports,"导入","本地导入",local.Count,"所有导入的本地图片"));
         var dirs=local.GroupBy(DirectoryOf,PathOrder).OrderBy(g=>g.Key,PathOrder).ToList();
         var repeated=dirs.GroupBy(g=>Path.GetFileName(g.Key),PathOrder).Where(g=>g.Count()>1).Select(g=>g.Key).ToHashSet(PathOrder);
@@ -129,7 +184,8 @@ public partial class MainWindow
     void SwitchTo(string key,Photo? select=null,int index=0,bool persist=true,bool fallback=true)
     {
         InvalidateRows();
-        stepFrame=null;
+        // Only a filter the user picked ends the stepping session.
+        if(fallback) stepFrame=null;
         var entries=BuildScopes();
         // Stepping can land on a folder the picker does not list (built-in sample, liked
         // copies, the download root). Build the entry for it instead of dropping the filter.
@@ -137,6 +193,8 @@ public partial class MainWindow
             ??FolderEntry(key)
             ??(fallback?entries[0]:null);
         if(target==null)return;
+        // Remember the filter the user picked, but never a scope that holds a single set.
+        if(fallback && frameSets.Length!=1 && frameKey==target.Key) wideScope=target.Key;
         if(target.Key==Likes && scope!=Likes) beforeLikes=scope;
         scope=target.Key;
         FilterLabel.Text=target.Label;

@@ -5,9 +5,10 @@ using System.Windows.Threading;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using Microsoft.Win32;
 namespace PixDesk;
 
-internal static class Checks
+internal static partial class Checks
 {
     sealed class FakeService:HttpMessageHandler
     {
@@ -35,7 +36,7 @@ internal static class Checks
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=body});
         }
     }
-    static void Require(bool value,string what)
+    internal static void Require(bool value,string what)
     {
         if(!value) throw new Exception("Check failed: "+what);
     }
@@ -48,6 +49,20 @@ internal static class Checks
         foreach(var s in screens) log.WriteLine($"{s.Label} {s.Kind}: {s.Resolution} ({s.X},{s.Y})");
         using(var stream=Library.Resource("coast.png"))
         using(var file=File.Create("test.png")) stream.CopyTo(file);
+        Directory.CreateDirectory(Library.Data);
+        var fake=Enumerable.Range(1,3).Select(i=>new Display("test"+i,i,0,0,1920,1080)).ToList();
+        var originals=fake.ToDictionary(d=>d.Id,d=>Path.GetFullPath("test.png"));
+        var guard=new PrivacyGuard();
+        Require(guard.NeedCover(true,false,RemoteState.UU,0),"remote trigger");
+        guard.Change(true,fake,d=>originals[d.Id],(d,f)=>originals[d.Id]=f,"safe");
+        Require(originals.Values.All(f=>f=="safe"),"all screens covered");
+        guard=new PrivacyGuard();
+        Require(guard.NeedCover(true,false,RemoteState.Local,1) && !guard.NeedCover(true,false,RemoteState.Local,16001),"disconnect delay");
+        originals["test2"]="external";
+        guard.Change(false,fake,d=>originals[d.Id],(d,f)=>originals[d.Id]=f,"safe");
+        Require(originals["test2"]=="external" && originals.Values.Count(File.Exists)==2 && !guard.Protected,"restore except externally changed");
+        Require(guard.NeedCover(true,false,RemoteState.Unknown,0) && guard.NeedCover(true,true,RemoteState.Local,0),"privacy fallback");
+        log.WriteLine("PASS remote cover x3, restart, reconnect grace, external change and forced mode · probe "+RemoteProbe.Read());
         var img=Library.Load("test.png");
         log.WriteLine($"{img.PixelWidth} x {img.PixelHeight}");
         var focus=Vision.Analyze(img,true);
@@ -67,6 +82,7 @@ internal static class Checks
         }
         CheckOriginalCrop(log);
         CheckExpansion(log);
+        CheckCloudRules(log);
         foreach(double a in new[]{.35,.5625,1.0,1.778,4})
         foreach(double b in new[]{.5625,1.0,1.778})
         foreach(double z in new[]{1,1.3,3.5})
@@ -101,14 +117,14 @@ internal static class Checks
         var photos=Catalog.Pictures(Library.Downloads).Select(f=>new Photo(f)).ToList();
         var p=photos[0];
         Storage.Like(p);Storage.Like(p);p.RefreshLike();
-        Require(p.IsLiked && File.Exists(p.CopyPath) && Directory.GetFiles(Library.Likes).Length==1,"favorite idempotence");
+        Require(p.IsLiked && !File.Exists(p.CopyPath) && Directory.GetFiles(Library.Likes).Length==0,"favorite idempotence");
         Storage.Archive(p,true);
         Require(!File.Exists(p.CopyPath) && File.Exists(p.FullPath),"unlike preserves original");
         Storage.Restore(Storage.History().Single());
         Storage.Archive(p,false);
-        Require(!File.Exists(p.FullPath) && !File.Exists(p.CopyPath),"trash download");
+        Require(File.Exists(p.FullPath) && PhotoIndex.Hidden(p.FullPath) && !File.Exists(p.CopyPath),"trash download");
         Storage.Restore(Storage.History().Single());
-        Require(File.Exists(p.FullPath) && File.Exists(p.CopyPath),"restore pair");
+        Require(File.Exists(p.FullPath) && PhotoIndex.Liked(p) && !File.Exists(p.CopyPath),"restore pair");
         var outside=new Photo("test.png");Storage.Archive(outside,false);
         Require(File.Exists(outside.FullPath),"external image retained");
         Storage.Restore(Storage.History().Single());
@@ -126,7 +142,13 @@ internal static class Checks
         Require(reloaded.For(aScreen).Seconds==11 && reloaded.For(bScreen).Seconds==62 && reloaded.For(aScreen).Crops.Count==1,"persist by display");
         var slides=Rotation.Sources(one,photos);
         Require(slides.Count==1 && slides[0].Key==p.FullPath && Rotation.Sources(two,photos).Count==3,"separate sources");
+        PhotoIndex.Migrate(photos,reloaded);
+        PhotoIndex.Update(p,x=>x with{Tags=["星空","蓝色"]});
+        PhotoIndex.Load();
+        Require(PhotoIndex.Crop(p.FullPath,aScreen,one)?.Width==.32 && PhotoIndex.Crop(p.FullPath,bScreen,two)==null && PhotoIndex.Get(p.FullPath).Tags?.Length==2,"per-picture metadata");
         var render=Rotation.Render(slides[0],aScreen,one,true);
+        PhotoIndex.SetFrame(p,aScreen,null);
+        Require(PhotoIndex.Crop(p.FullPath,aScreen,one)==null,"explicit reset overrides legacy frame");
         Require(Library.Load(render).PixelHeight==640,"rotation rendered");
         two.Randomize=false;two.Last=photos[0].FullPath;
         var ordered=Rotation.Sequence(Rotation.Sources(two,photos),two,[]);
@@ -181,6 +203,24 @@ internal static class Checks
                 log.WriteLine(window.Analysis.Content+"  "+window.Detail.Text+"  "+window.Status.Text);
                 Snapshot("snapshot");
                 Require(window.ApplyButton.IsEnabled && window.Preview.Source!=null,"preview ready");
+                // Window chrome follows the system app theme, and both states really take.
+                Theme.Apply(window,true);
+                Require(Theme.IsDark(window)==true,"dark title bar");
+                Theme.Apply(window,false);
+                Require(Theme.IsDark(window)==false,"light title bar");
+                Theme.Apply(window);
+                Require(Theme.IsDark(window)==Theme.SystemDark,"title bar follows system theme");
+                log.WriteLine($"PASS title bar follows the system theme ({(Theme.SystemDark?"dark":"light")})");
+                const string probe=@"Software\PixDesk\SelfCheck";
+                Startup.Disable(probe);
+                Startup.Enable(probe);
+                var entry=Startup.Entry(probe);
+                Require(Startup.Enabled(probe) && entry!=null && entry.Contains("--tray") &&
+                    entry.Contains(Environment.ProcessPath!,StringComparison.OrdinalIgnoreCase),"autostart entry");
+                Startup.Disable(probe);
+                Require(!Startup.Enabled(probe),"autostart removed");
+                try {Registry.CurrentUser.DeleteSubKeyTree(probe,false);} catch(IOException) {}
+                log.WriteLine("PASS autostart entry writes, reports and removes the current build");
                 var settings=new SettingsWindow(screens[0],new Preferences(),photos){Owner=window,Left=-24000,Top=-24000,WindowStartupLocation=WindowStartupLocation.Manual};
                 settings.Show();
                 settings.SourceBox.SelectedIndex=4;
@@ -245,8 +285,16 @@ internal static class Checks
                 await window.CheckFilter(log);
                 await window.CheckResume(log);
                 await window.CheckExpansionWindow(log,Snapshot,args.Contains("--outpaint"),args.Contains("--illustrious"));
+                await CheckCloudPaint(log);
+                if(args.Contains("--cloud-live"))
+                    await CheckCloudLive(log,Environment.GetEnvironmentVariable("PIXDESK_CLOUD_URL"),
+                        Environment.GetEnvironmentVariable("PIXDESK_CLOUD_MODEL"),
+                        Environment.GetEnvironmentVariable("PIXDESK_CLOUD_KEY")??"");
                 if(args.Contains("--timer")) await window.TestTimer(log);
                 await window.CheckDownloadSets(log,Snapshot,args.Contains("--recycle-test"));
+                await window.CheckCloudWindow(log,Snapshot);
+                await window.CheckExpandScreens(log);
+                await window.CheckReveal(log,Snapshot);
                 window.Close();
             };
             return app.Run(window);
@@ -260,11 +308,13 @@ internal static class Checks
         var original=File.ReadAllBytes("test.png");
         var portrait=new Display("portrait",2,0,0,1440,2560);
         var landscape=new Display("landscape",1,0,0,1920,1080);
-        Require(Expansion.Unavailable(source,portrait)!=null && Expansion.Unavailable(new(1200,1800),landscape)!=null,"block both cross-orientation directions");
-        Require(Expansion.Unavailable(new(900,1600),portrait)!=null && Expansion.Unavailable(new(1000,1200),portrait)!=null,"skip exact ratio and large extension");
-        Require(Expansion.Unavailable(new(1200,1600),portrait)==null && Expansion.Unavailable(new(1201,1600),portrait)!=null,"25 percent boundary");
+        // Any ratio is allowed now, both directions included; only an exact match is refused.
+        Require(Expansion.Unavailable(source,portrait)==null && Expansion.Unavailable(new(1200,1800),landscape)==null,"cross-orientation allowed");
+        Require(Expansion.Unavailable(new(900,1600),portrait)!=null && Expansion.Unavailable(new(1000,1200),portrait)==null,"exact ratio skipped, large extension allowed");
+        Require(Expansion.Plan(new(1200,1800),landscape,.5).Added>.25,"a portrait picture extends a landscape screen");
+        Require(Expansion.Plan(new(3072,3072),portrait,.5).Added>.4,"a square picture extends to a portrait screen");
         Require(Math.Abs(Expansion.Plan(new(1440,2160),portrait,.5).Added-.15625)<1e-6,"portrait to portrait coverage");
-        log.WriteLine("PASS same-orientation guard, exact ratios and 25 percent limit");
+        log.WriteLine("PASS any ratio plans a canvas, only an exact match is refused");
         foreach(var screen in new[]{new Display("wide",1,0,0,1920,960),new Display("narrow",2,0,0,1600,1000)})
         foreach(double anchor in new[]{0,.5,1})
         {
@@ -421,8 +471,19 @@ public partial class MainWindow
         Zoom.Value=1.6;
         center=new(.65,.55);
         var pose=Selection;
+        SavePose();
+        PhotoIndex.Load();
+        if(PhotoIndex.Crop(last!.FullPath,Target!,prefs.For(Target!))?.Box!=pose)throw new Exception("Pose not persisted");
+        Select(photos.First(p=>p!=last));await Ready();
+        Select(last);await Ready();
+        if(Math.Abs(Selection.X-pose.X)>1e-6 || Math.Abs(Selection.Width-pose.Width)>1e-6)throw new Exception("Pose not restored");
+        PhotoIndex.Update(last,x=>x with{Tags=["测试标签","test"]});
+        SwitchTo("tag:测试标签");
+        if(Photos.Items.Count!=1 || Current!=last)throw new Exception("Tag filter");
+        SwitchTo(All);
+        log.WriteLine("PASS manual crop without apply, reload, tag filter");
         Hide();Show();await Ready();
-        if(Current!=last || Selection!=pose || mode!="manual")throw new Exception("Manual crop lost");
+        if(Current!=last || Math.Abs(Selection.X-pose.X)>1e-6 || Math.Abs(Selection.Width-pose.Width)>1e-6 || mode!="manual")throw new Exception("Manual crop lost");
         log.WriteLine("PASS rapid selection, release while hidden, resume with manual frame");
 
         var directory=Directory.CreateDirectory("broken").FullName;
@@ -496,6 +557,27 @@ public partial class MainWindow
         Check(CurrentSet!.Key==sets[2].Key && Photos.Items.Count==sets[2].Count,"next set keeps its frame");
         PreviousSet(this,new RoutedEventArgs());
         Check(CurrentSet!.Key==sets[1].Key && Photos.Items.Count==sets[1].Count,"previous set");
+        // Picking one set must not strand the arrows: they keep walking the wider filter.
+        SwitchTo(All);
+        var wide=Rows();
+        Check(wide.Count==4,"wide filter holds four sets");
+        SwitchTo(SetScope(wide[0]),wide[0].Files[0]);
+        Check(Photos.Items.Count==wide[0].Count,"single set scope");
+        NextSet(this,new RoutedEventArgs());
+        Check(CurrentSet!.Key==wide[1].Key && Photos.Items.Count==wide[1].Count,"arrows walk on after narrowing");
+        PreviousSet(this,new RoutedEventArgs());
+        Check(CurrentSet!.Key==wide[0].Key,"arrows walk back again");
+        // A remembered single-set filter (a restart with a work pinned) must still steer.
+        var work=photos.First(p=>p.WorkId=="123");
+        wideScope=null;stepFrame=null;
+        SwitchTo("post:123",work);
+        Check(SetBack.IsEnabled && SetForward.IsEnabled,"arrows usable inside a remembered single set");
+        var before=Current;
+        NextSet(this,new RoutedEventArgs());
+        Check(Current!=before && CurrentSet!=null && CurrentSet.Key!="work:123" && Photos.Items.Count==CurrentSet.Count,
+            "arrow moved out of the single set");
+        PreviousSet(this,new RoutedEventArgs());
+        Check(CurrentSet!.Key=="work:123","arrow came back to the single set");
         log.WriteLine("PASS inline folder scope, duplicate names, search, author, post, arrows, like/unlike, restore, persisted view, set stepping");
     }
     internal async Task CheckDownloadSets(TextWriter log,Action<string,Window?> snapshot,bool recycle)
@@ -545,7 +627,7 @@ public partial class MainWindow
         string keep=Path.Combine(sets[1].Folder,"unrelated.txt");
         File.WriteAllText(keep,"keep");
         await DeleteDownloads(sets.Take(2).ToArray(),true,this);
-        if(Directory.Exists(sets[0].Folder) || !File.Exists(sets[0].Cover.CopyPath) ||
+        if(Directory.Exists(sets[0].Folder) || File.Exists(sets[0].Cover.CopyPath) ||
             !File.Exists(keep) || !File.Exists(sets[1].Cover.FullPath) || photos.Any(x=>x.WorkId=="800" && !x.InLikes))
             throw new Exception("folder deletion or guard");
         if(recycle)
@@ -554,7 +636,7 @@ public partial class MainWindow
             if(Directory.Exists(sets[2].Folder))throw new Exception(msg);
             log.WriteLine("PASS Windows recycle request");
         }
-        log.WriteLine("PASS strip endpoints, set selection, permanent delete, unrelated file guard and favorite copy");
+        log.WriteLine("PASS strip endpoints, set selection, permanent delete, unrelated file guard and no duplicate favorite");
     }
     internal async Task TestTimer(TextWriter log)
     {

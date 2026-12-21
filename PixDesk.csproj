@@ -12,7 +12,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\PixDesk.ico</ApplicationIcon>
-    <Version>0.6.1</Version>
+    <Version>0.11.0</Version>
     <DebugType>embedded</DebugType>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
@@ -25,7 +25,6 @@
     <Resource Include="Assets\PixDesk.ico" />
     <Resource Include="Assets\PixDesk.png" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.24.2" />
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3650.58" />
     <EmbeddedResource Include="Assets\head.onnx" LogicalName="head.onnx"/>
     <EmbeddedResource Include="Inference.py" LogicalName="inference.py"/>
     <EmbeddedResource Include="Assets\coast.png" LogicalName="coast.png" Condition="Exists('Assets\coast.png')"/>

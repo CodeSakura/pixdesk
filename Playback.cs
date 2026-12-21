@@ -48,10 +48,13 @@ public partial class MainWindow
         tray.DoubleClick+=(_,_)=>Dispatcher.InvokeAsync(Reveal);
         Closing+=OnClose;
         SystemEvents.SessionSwitch+=SessionSwitch;
-        timer.Tick+=(_,_)=>Tick(false);
+        PrivacyBlocked=prefs.RemotePrivacy || privacy.Protected;
+        WatchPrivacy();
+        timer.Tick+=(_,_)=>{WatchPrivacy();Tick(false);};
         timer.Start();
         ShowSchedule();
-        if(Environment.GetCommandLineArgs().Contains("--tray") && HasPlayback) Hide();
+        // Started by the autostart entry: go straight to the tray icon.
+        if(Environment.GetCommandLineArgs().Contains("--tray")) Hide();
     }
     void SessionSwitch(object sender,SessionSwitchEventArgs e)
     {
@@ -60,7 +63,7 @@ public partial class MainWindow
     }
     void OnClose(object? sender,CancelEventArgs args)
     {
-        if(!exiting && prefs.Tray && (HasPlayback || pending!=null))
+        if(!exiting && prefs.Tray && (HasPlayback || prefs.RemotePrivacy || pending!=null))
         {
             args.Cancel=true;
             Hide();
@@ -101,17 +104,16 @@ public partial class MainWindow
     {
         var p=prefs.For(d);
         p.Last=file;
-        if(prefs.RememberCrop)
-            p.Crops[Storage.Key(file)]=new(box.X,box.Y,box.Width,box.Height,fitMode,d.W,d.H);
+
         p.Reset(); prefs.Write();
         ShowSchedule();
     }
     void Remembered()
     {
         if(!prefs.RememberCrop || Target is not {} d || Current==null || source==null) return;
-        if(!prefs.For(d).Crops.TryGetValue(Storage.Key(Current.FullPath),out var saved) || !saved.Valid(d))return;
+        if(PhotoIndex.Crop(Current.FullPath,d,prefs.For(d)) is not {} saved)return;
         if(saved.Fit){Reset("fit");return;}
-        Zoom.Value=Math.Clamp(Math.Min(1,d.Ratio/Ratio)/saved.Width,1,3.5);
+        SetZoom(Math.Clamp(Math.Min(1,d.Ratio/Ratio)/saved.Width,1,3.5));
         center=new(saved.X+saved.Width/2,saved.Y+saved.Height/2);
         mode="manual";Redraw();
     }
@@ -119,7 +121,7 @@ public partial class MainWindow
     {
         if(exiting)return;
         PicturePipeline.ReclaimIdleModel(suspended);
-        if(locked || exporting || managing) return;
+        if(PrivacyBlocked || locked || exporting || managing) return;
         ShowSchedule();
         if(!force && (prefs.Paused || OnBattery)) return;
         foreach(var screen in Connected)
@@ -149,7 +151,8 @@ public partial class MainWindow
         Cycle.ToolTip=problem??(p.Enabled?$"{p.SourceName} · 每 {p.Period} · 点击调整":$"设置 {d.Label} 的轮换来源和时间");
         PlayIcon.Text=p.Enabled && !paused?"\uE769":"\uE768";
         CyclePause.ToolTip=prefs.Paused?"恢复全部轮换":p.Enabled?"暂停此显示器的轮换":p.NextUtc!=default?"恢复轮换":"设置并启用轮换";
-        CycleNext.IsEnabled=!busy && !exporting;
+        CycleNext.IsEnabled=!PrivacyBlocked && !busy && !exporting;
+        if(PrivacyBlocked)Cycle.Content="隐私保护中";
     }
     void PauseScreen(object sender,RoutedEventArgs e)
     {
@@ -172,7 +175,7 @@ public partial class MainWindow
     }
     async Task Advance(Display screen,bool manual)
     {
-        if(active.ContainsKey(screen.Id) || expanding==screen.Id || exiting || exporting || managing) return;
+        if(PrivacyBlocked || active.ContainsKey(screen.Id) || expanding==screen.Id || exiting || exporting || managing) return;
         string id=screen.Id;
         var plan=prefs.For(screen);
         using var cancel=new CancellationTokenSource();
@@ -205,7 +208,7 @@ public partial class MainWindow
                     try { file=await PicturePipeline.Run(()=>Rotation.Render(item,screen,snapshot,prefs.RememberCrop,ct),ct); }
                     catch(Exception ex) when(ex is not OperationCanceledException){ lastError=ex;continue; }
                     ct.ThrowIfCancellationRequested();
-                    if(exiting || managing || locked || exporting || !File.Exists(item.File) || prefs.For(screen)!=plan ||
+                    if(PrivacyBlocked || exiting || managing || locked || exporting || !File.Exists(item.File) || prefs.For(screen)!=plan ||
                         (!manual && (!plan.Enabled || prefs.Paused || OnBattery))) return;
                     if(!IsChecking) Screens.Apply(screen,file);
                     plan.Slot=1-plan.Slot;
@@ -239,14 +242,22 @@ public partial class MainWindow
         CancelSlide(screen);
         prefs.Screens[screen.Id]=dialog.Plan;
         prefs.Tray=dialog.KeepRunning;
+        prefs.RemotePrivacy=dialog.RemoteEnabled;
+        prefs.AlwaysPrivate=dialog.ForcePrivate;
+        if(prefs.RemotePrivacy)PrivacyBlocked=true;
+        WatchPrivacy();
         prefs.PauseBattery=dialog.Battery;
         prefs.RememberCrop=dialog.Remember;
         prefs.NextAfterLike=dialog.AutoNext;
         prefs.PreventDuplicates=dialog.Unique;
         if(dialog.Plan.Enabled && dialog.StartNow) prefs.Paused=false;
         issues.Remove(screen.Id);retryOffsets.Remove(screen.Id);
-        prefs.Write(); ShowSchedule();
-        Status.Text=screen.Label+(dialog.Plan.Enabled?$"  ·  {dialog.Plan.SourceName}  ·  每 {dialog.Plan.Period} 切换":"  ·  定时轮换关闭");
+        prefs.Write();
+        string startup="";
+        try { if(dialog.AutoStart) Startup.Enable(); else Startup.Disable(); }
+        catch(Exception ex) { startup="  ·  开机自启未生效 · "+ex.Message; }
+        ShowSchedule();
+        Status.Text=screen.Label+(dialog.Plan.Enabled?$"  ·  {dialog.Plan.SourceName}  ·  每 {dialog.Plan.Period} 切换":"  ·  定时轮换关闭")+startup;
         if(dialog.Plan.Enabled && dialog.StartNow)
         {
             while(active.ContainsKey(screen.Id) && !exiting) await Task.Delay(100);

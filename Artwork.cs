@@ -27,6 +27,7 @@ internal static class Library
     public static void Init()
     {
         Directory.CreateDirectory(Data);
+        PhotoIndex.Load();
         Directory.CreateDirectory(Downloads);
         Directory.CreateDirectory(Likes);
         Directory.CreateDirectory(Bin);

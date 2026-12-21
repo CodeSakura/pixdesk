@@ -25,6 +25,12 @@
   <!-- One row per 套图 folder: cover, work title, artist and page count. -->
   <DataTemplate x:Key="SetItem">
    <Grid Height="66" ToolTip="{Binding Hint}">
+    <Grid.ContextMenu>
+     <ContextMenu>
+      <MenuItem Header="在资源管理器中显示这个文件夹" Click="RevealSet"/>
+      <MenuItem Header="打开文件夹" Click="OpenSelected"/>
+     </ContextMenu>
+    </Grid.ContextMenu>
     <Grid.ColumnDefinitions><ColumnDefinition Width="38"/><ColumnDefinition Width="100"/><ColumnDefinition/><ColumnDefinition Width="34"/><ColumnDefinition Width="132"/></Grid.ColumnDefinitions>
     <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Focusable="False" IsChecked="{Binding IsSelected,RelativeSource={RelativeSource AncestorType=ListBoxItem},Mode=OneWay}"/>
     <Border Grid.Column="1" CornerRadius="6" Height="60"><Border.Background><ImageBrush ImageSource="{Binding Cover.Thumb,IsAsync=True}" Stretch="UniformToFill"/></Border.Background></Border>
@@ -38,6 +44,12 @@
   </DataTemplate>
   <DataTemplate x:Key="ImageItem">
    <Grid Width="164" ToolTip="{Binding Info}">
+    <Grid.ContextMenu>
+     <ContextMenu>
+      <MenuItem Header="在资源管理器中显示" Click="RevealCard"/>
+      <MenuItem Header="打开所在文件夹" Click="RevealCardFolder"/>
+     </ContextMenu>
+    </Grid.ContextMenu>
     <Grid.RowDefinitions><RowDefinition Height="121"/><RowDefinition Height="26"/><RowDefinition Height="21"/></Grid.RowDefinitions>
     <Border CornerRadius="6"><Border.Background><ImageBrush ImageSource="{Binding Thumb, IsAsync=True}" Stretch="UniformToFill"/></Border.Background></Border>
     <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4" Background="#D5161521" Foreground="#FFB0CA" Click="Heart" FontSize="17" Width="32" Height="29" Padding="0" ToolTip="喜爱 / 取消喜爱">
@@ -53,6 +65,11 @@
   </DataTemplate>
   <DataTemplate x:Key="RemovedItem">
    <StackPanel Width="164" ToolTip="{Binding Name}">
+    <StackPanel.ContextMenu>
+     <ContextMenu>
+      <MenuItem Header="在资源管理器中显示（最近删除）" Click="RevealRemoved"/>
+     </ContextMenu>
+    </StackPanel.ContextMenu>
     <Border Height="121" CornerRadius="6"><Border.Background><ImageBrush ImageSource="{Binding Thumb, IsAsync=True}" Stretch="UniformToFill"/></Border.Background></Border>
     <TextBlock Text="{Binding Name}" FontSize="13" Margin="3,6,3,3" TextTrimming="CharacterEllipsis"/>
     <DockPanel Margin="3,0,3,3"><TextBlock Text="{Binding Date}" DockPanel.Dock="Right" Foreground="#ABA9BA" FontSize="11"/><TextBlock FontSize="12" Text="{Binding Kind}" Foreground="#BDB5E4"/></DockPanel>

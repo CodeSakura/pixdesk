@@ -18,6 +18,8 @@ internal sealed record LibraryRow(string Key,string Title,string Artist,string H
 internal static class LibraryRows
 {
     static readonly StringComparer PathOrder=StringComparer.OrdinalIgnoreCase;
+    // Number of set rows a source would produce, without building the rows.
+    public static int SetCount(IEnumerable<Photo> source)=>source.Select(KeyOf).Distinct(StringComparer.OrdinalIgnoreCase).Count();
     public static LibraryRow[] Build(IEnumerable<Photo> source,bool deletable)
     {
         var files=source.ToArray();
@@ -57,7 +59,7 @@ internal static class LibraryRows
         else if(key.StartsWith("like:",StringComparison.Ordinal))
         {
             title=Stem(cover.Name);
-            artist="喜爱副本";
+            artist="独立收藏图片";
         }
         else
         {

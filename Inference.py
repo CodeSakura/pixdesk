@@ -61,11 +61,20 @@ def run():
     pipe.vae.enable_tiling()
     print(20, flush=True)
     tiles = job.get("tiles") or [{"id": "canvas", "hint": ""}]
+    # The host sends a compressed instruction (CLIP truncates at 77 tokens); keep it behind
+    # the user's own words so a longer description cannot push it out.
+    base = (job.get("prompt") or "").strip()
+
+    def describe(*parts):
+        return ", ".join(s for s in parts if s)
+
     setting = ("coherent continuation of existing clothing and body, natural anatomy, "
                "matching perspective, consistent character design" if job["subject"]
                else "uninterrupted scenery, matching colors, extended background, continuous fine details")
-    prompt = ", ".join(x for x in (job["hint"], "anime illustration, seamless continuation of the scene",
-                          setting, "matching light and colors, consistent fine linework, high quality") if x)
+    prompt = describe(job["hint"], base, setting,
+                      "matching light and colors, consistent fine linework, high quality") if base else \
+             describe(job["hint"], "anime illustration, seamless continuation of the scene",
+                      setting, "matching light and colors, consistent fine linework, high quality")
     negative = ("text, signature, watermark, caption, collage, split view, frame, border, cropped panel, "
                 "duplicate, reflection, mirrored image, extra head, extra limbs, deformed, noise, blurry, low quality")
     if not job["subject"]:
@@ -87,16 +96,19 @@ def run():
             # Keep user instructions first within CLIP's short context.
             focus = ("natural anatomy, precise contours, matching folds" if job["subject"]
                      else "consistent perspective, straight structural lines, matching textures")
-            description = ", ".join(s for s in (local, "anime illustration", focus,
-                                    "seamless continuation, crisp fine ink lines, matching light and color") if s)
+            description = describe(local, focus, base) if base else \
+                          describe(local, "anime illustration", focus,
+                                   "seamless continuation, crisp fine ink lines, matching light and color")
             strength = 0.89 if job["subject"] else 0.76
         if anime:
             # Four-channel models preserve the surrounding latents at every step.
             # Denoise the stretched color guide enough to break up repeated lines.
             style = ("natural anatomy, clothing folds" if job["subject"]
                      else "scenery, background details, consistent perspective")
-            description = ", ".join(x for x in (local or job["hint"], "masterpiece, best quality, anime coloring",
-                                      style, "clean lineart, detailed shading, matching lighting") if x)
+            description = describe(local or job["hint"], base, style,
+                                   "clean lineart, matching lighting") if base else \
+                          describe(local or job["hint"], "masterpiece, best quality, anime coloring",
+                                   style, "clean lineart, detailed shading, matching lighting")
             strength = 0.84 if job["subject"] else 0.79
         with torch.inference_mode():
             result = pipe(prompt=description, negative_prompt=negative, image=image, mask_image=mask,

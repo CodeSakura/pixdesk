@@ -26,7 +26,6 @@ public partial class MainWindow : Window
     bool fit,dragging,exporting,loading;
     int generation,person=-1;
     string mode="smart";
-    string? session;
     CancellationTokenSource? pending;
     Display? Target=>Displays.SelectedItem as Display;
     Photo? Current=>suspended?parked:Photos.SelectedItem as Photo;
@@ -41,6 +40,8 @@ public partial class MainWindow : Window
         PreviewKeyDown+=Shortcuts;
         StateChanged+=(_,_)=>SyncVisibility();
         IsVisibleChanged+=(_,_)=>SyncVisibility();
+        Theme.Attach(this);
+        ThemeWatched=true;
         Loaded+=(_,_)=>{
             if(started) return;
             started=true;
@@ -50,13 +51,30 @@ public partial class MainWindow : Window
             Add(Catalog.Pictures(Library.Downloads).OrderByDescending(File.GetLastWriteTimeUtc).ThenBy(f=>f),false);
             Add([Library.Sample],false);
             SyncLikes();
+            PhotoIndex.Migrate(photos,prefs);
             InitStrip();
             SystemEvents.DisplaySettingsChanged+=DisplaysChanged;
+            SystemEvents.UserPreferenceChanged+=PreferenceChanged;
             StartRotation();
             SyncVisibility();
             if(!IsChecking) _=FillCatalog();
         };
-        Closed+=(_,_)=>{ SystemEvents.DisplaySettingsChanged-=DisplaysChanged; selection?.Cancel(); pending?.Cancel(); StopRotation(); };
+        Closed+=(_,_)=>{
+            SystemEvents.DisplaySettingsChanged-=DisplaysChanged;
+            if(ThemeWatched)SystemEvents.UserPreferenceChanged-=PreferenceChanged;
+            selection?.Cancel(); pending?.Cancel(); StopRotation();
+        };
+    }
+
+    bool ThemeWatched;
+    // Follow a system light/dark switch without a restart.
+    void PreferenceChanged(object sender,UserPreferenceChangedEventArgs e)
+    {
+        if(e.Category!=UserPreferenceCategory.General && e.Category!=UserPreferenceCategory.VisualStyle)return;
+        Dispatcher.InvokeAsync(()=>{
+            Theme.Apply(this);
+            foreach(Window window in OwnedWindows)Theme.Apply(window);
+        });
     }
 
     void SyncVisibility()
@@ -124,7 +142,7 @@ public partial class MainWindow : Window
         var save=new List<string>();
         foreach(var file in files)
         {
-            if(!Library.IsPhoto(file)) continue;
+            if(!Library.IsPhoto(file) || PhotoIndex.Hidden(file)) continue;
             if(!known.TryGetValue(file,out var photo))
             {
                 photo=new Photo(file);
@@ -204,7 +222,7 @@ public partial class MainWindow : Window
             if(mode=="smart" && restore!=null && restore.Screen==Target?.Id)
             {
                 Reset(restore.Mode,restore.Person);
-                Zoom.Value=restore.Zoom;
+                SetZoom(restore.Zoom);
                 center=restore.Center;mode=restore.Mode;
                 Redraw();
             }
@@ -240,15 +258,33 @@ public partial class MainWindow : Window
         if(focus==null) return;
         int n=focus.Heads.Count;
         Reset("smart",n>1 && person+1<n ? person+1:-1);
+        SavePose(person<0);
     }
-    void Smart(object sender,RoutedEventArgs e)=>Reset("smart");
-    void Center(object sender,RoutedEventArgs e)=>Reset("center");
-    void Fit(object sender,RoutedEventArgs e)=>Reset("fit");
+    bool adjustingZoom;
+    void SetZoom(double value)
+    {
+        adjustingZoom=true;
+        try{Zoom.Value=value;}finally{adjustingZoom=false;}
+    }
+    void SavePose(bool clear=false)
+    {
+        if(!prefs.RememberCrop || Target is not {} d || Current is not {} p || source==null || loading)return;
+        var r=Selection;
+        try
+        {
+            PhotoIndex.SetFrame(p,d,clear?null:new Frame(r.X,r.Y,r.Width,r.Height,fit,d.W,d.H));
+            Status.Text=clear?"已恢复智能取景":d.Label+" · 已记住此图构图";
+        }
+        catch(IOException ex){Status.Text="构图未保存 · "+ex.Message;}
+    }
+    void Smart(object sender,RoutedEventArgs e){Reset("smart");SavePose(true);}
+    void Center(object sender,RoutedEventArgs e){Reset("center");SavePose();}
+    void Fit(object sender,RoutedEventArgs e){Reset("fit");SavePose();}
     void Reset(string next,int index=-1)
     {
         if(!IsInitialized) return;
         fit=next=="fit";
-        Zoom.Value=1;
+        SetZoom(1);
         Zoom.IsEnabled=!fit;
         person=index;
         mode=next;
@@ -258,7 +294,8 @@ public partial class MainWindow : Window
     }
     void UpdateButtons()
     {
-        ExpandButton.IsEnabled=SaveButton.IsEnabled=ApplyButton.IsEnabled=Target!=null && source!=null && !exporting && !loading;
+        ExpandButton.IsEnabled=SaveButton.IsEnabled=Target!=null && source!=null && !exporting && !loading;
+        ApplyButton.IsEnabled=SaveButton.IsEnabled && !PrivacyBlocked;
         if(ExpandButton.IsEnabled && Target is {} screen)
             ExpandButton.ToolTip=Expansion.Unavailable(original,screen)??"本地显卡补边 · 保留整张原图";
     }
@@ -325,7 +362,7 @@ public partial class MainWindow : Window
         var r=Selection; center=new(r.X+r.Width/2,r.Y+r.Height/2);
         Redraw();
     }
-    void EndDrag(object sender,MouseButtonEventArgs e)=>Stage.ReleaseMouseCapture();
+    void EndDrag(object sender,MouseButtonEventArgs e){if(dragging)SavePose();Stage.ReleaseMouseCapture();}
     void LostDrag(object sender,MouseEventArgs e){dragging=false;Guides.Visibility=Visibility.Collapsed;}
     void Roll(object sender,MouseWheelEventArgs e)
     {
@@ -335,6 +372,7 @@ public partial class MainWindow : Window
     {
         if(!IsInitialized) return;
         mode="manual"; Percent.Text=$"{Zoom.Value*100:0}%"; Redraw();
+        if(!adjustingZoom)SavePose();
     }
     void ScrollList(object sender,MouseWheelEventArgs e)
     {
@@ -377,14 +415,14 @@ public partial class MainWindow : Window
         try { link=PixivLink.Parse(Url.Text); }
         catch(Exception ex){Status.Text=ex.Message;Url.Focus();return;}
         using var cancel=new CancellationTokenSource();
-        pending=cancel; LoginButton.IsEnabled=false;
+        pending=cancel;
         Status.Text=link.IsUser?"正在读取画师作品列表…":"正在解析多图投稿…";
         DownloadButton.Content="取消下载";
         bool first=true;
         var progress=new Progress<DownloadEvent>(p=>{
             if(pending!=cancel) return;
             Status.Text=p.Message;
-            if(p.File==null) return;
+            if(p.File==null || PhotoIndex.Hidden(p.File)) return;
             if(!known.TryGetValue(p.File,out var item))
             {
                 item=new Photo(p.File);
@@ -397,7 +435,7 @@ public partial class MainWindow : Window
         });
         try
         {
-            using var pixiv=new Pixiv(session);
+            using var pixiv=new Pixiv();
             var result=await Task.Run(()=>pixiv.Fetch(link,Library.Downloads,progress,cancel.Token));
             Status.Text=result.Summary;
             if(result.Failures.Count>0)
@@ -409,22 +447,7 @@ public partial class MainWindow : Window
         }
         catch(OperationCanceledException){ Status.Text=cancel.IsCancellationRequested?"已取消，下载完成的图片已保留。":"请求超时，请检查网络后重试。"; }
         catch(Exception ex){Status.Text="下载中断 · "+ex.Message;}
-        finally { pending=null; LoginButton.IsEnabled=true; DownloadButton.Content="下载原图"; }
-    }
-    void Login(object sender,RoutedEventArgs e)
-    {
-        if(session!=null){ session=null;LoginText.Text="登录 Pixiv";Status.Text="已退出本次登录";return; }
-        var dialog=new LoginWindow { Owner=this };
-        editDepth++;
-        bool logged;
-        try { logged=dialog.ShowDialog()==true; } finally { editDepth--; }
-        if(logged)
-        {
-            session=dialog.Session;
-            _=FillCatalog();
-            LoginText.Text="退出 Pixiv";
-            Status.Text="已登录，此次授权仅在程序运行期间使用。";
-        }
+        finally { pending=null; DownloadButton.Content="下载原图"; }
     }
     void Save(object sender,RoutedEventArgs e)
     {

@@ -17,7 +17,7 @@ public partial class MainWindow
         filling=true;
         try
         {
-            using var api=new Pixiv(session);
+            using var api=new Pixiv();
             var ct=metadataStop.Token;
             var works=photos.Where(p=>p.Downloaded && p.Metadata==null && p.WorkId!="").Select(p=>p.WorkId).Distinct().ToArray();
             foreach(var id in works)
@@ -39,9 +39,29 @@ public partial class MainWindow
         finally {filling=false;}
     }
 
-    void OpenLikes(object sender,RoutedEventArgs e)=>OpenFolder(Library.Likes);
-    void OpenBin(object sender,RoutedEventArgs e)=>OpenFolder(Library.Bin);
+    void OpenLikes(object sender,RoutedEventArgs e)=>SwitchTo(Likes);
+    void OpenBin(object sender,RoutedEventArgs e)=>OpenGallery(3);
     void OpenRoot(object sender,RoutedEventArgs e)=>OpenFolder(Library.Root);
+    // Show the picture (or any element holding a picture) in Explorer, with it selected.
+    void RevealPhoto(object sender,RoutedEventArgs e)
+    {
+        if(Current is not {} photo)return;
+        try {PixDesk.Reveal.Show(photo.FullPath);Status.Text="已在资源管理器中定位 "+photo.Name;}
+        catch(Exception ex){Status.Text=ex.Message;}
+    }
+    void RevealItem(object sender,RoutedEventArgs e)
+    {
+        // The menu inherits the thumbnail's data context when it opens; fall back to the
+        // current picture if a caller reaches this without one.
+        if(((sender as FrameworkElement)?.DataContext as Photo ?? Current) is not {} photo)return;
+        try {PixDesk.Reveal.Show(photo.FullPath);Status.Text="已在资源管理器中定位 "+photo.Name;}
+        catch(Exception ex){Status.Text=ex.Message;}
+    }
+    void OpenItemFolder(object sender,RoutedEventArgs e)
+    {
+        if(((sender as FrameworkElement)?.DataContext as Photo ?? Current) is not {} photo)return;
+        OpenFolder(Path.GetDirectoryName(photo.FullPath)!);
+    }
     internal static void OpenFolder(string folder)
     {
         Directory.CreateDirectory(folder);
@@ -54,8 +74,9 @@ public partial class MainWindow
         foreach(var p in photos.Where(p=>!p.InLikes))
         {
             p.RefreshLike();
-            if(p.IsLiked) mirrored.Add(p.CopyPath);
+            mirrored.Add(p.CopyPath);
         }
+        foreach(var removed in PhotoIndex.History())mirrored.Add(new Photo(removed.Original).CopyPath);
         foreach(var p in photos.Where(p=>p.InLikes && (!File.Exists(p.FullPath)||mirrored.Contains(p.FullPath))).ToArray())
             Forget(p);
         Add(Directory.EnumerateFiles(Library.Likes).Where(f=>!mirrored.Contains(f)),false);
@@ -73,7 +94,8 @@ public partial class MainWindow
         SetLabel.Text=row?.Title??(sets.Count==0?"暂无套图":"未选择套图");
         SetLabel.ToolTip=row?.Hint??"当前套图（同一下载文件夹或作品号）";
         SetCount.Text=row==null?$"{sets.Count} 套":$"{row.Count} 张";
-        SetBack.IsEnabled=SetForward.IsEnabled=sets.Count>0;
+        // The arrows walk the browsed filter; disable them only when there is nowhere to go.
+        SetBack.IsEnabled=SetForward.IsEnabled=FrameSets().Length>1;
         NoPhotos.Visibility=Photos.Items.Count==0?Visibility.Visible:Visibility.Collapsed;
         NoPhotosText.Text=scope==Likes?"还没有喜爱的图片":"这个文件夹暂无图片";
         LikedOnly.Content="♥  喜爱  "+photos.Count(p=>p.IsLiked);
@@ -87,7 +109,6 @@ public partial class MainWindow
     void ShowGallery(object sender,RoutedEventArgs e)=>OpenGallery(0);
     void ToggleImportMenu(object sender,RoutedEventArgs e)=>ImportMenu.IsOpen=!ImportMenu.IsOpen;
     void ToggleFolderMenu(object sender,RoutedEventArgs e)=>FolderMenu.IsOpen=!FolderMenu.IsOpen;
-    void FocusUrl(object sender,RoutedEventArgs e){ImportMenu.IsOpen=false;Url.Focus();}
     void OpenGallery(int filter)
     {
         if(managing)return;
@@ -122,34 +143,27 @@ public partial class MainWindow
         if(selected.Length==0)return "没有需要处理的图片。";
         if(action==ActionKind.Remove)
         {
-            string prompt=$"确定从图库移除这 {selected.Length} 张图片吗？\n\n下载原图和喜爱副本将移到“最近删除”，可在图库管理中恢复。\n外部导入的文件只移除图库记录，原文件保留。";
+            string prompt=$"确定从图库移除这 {selected.Length} 张图片吗？\n\n原图留在原处，停止参与轮换，可从“最近删除”恢复。";
             if(MessageBox.Show(owner,prompt,"移除图片",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return "已取消。";
         }
         int pos=Photos.SelectedIndex;
         managing=true;RefreshCounts();
-        var errors=new List<string>();
         try
         {
+            await Task.Run(()=>PhotoIndex.Batch(selected,action));
             foreach(var p in selected)
             {
-                try
-                {
-                    await Task.Run(()=>{
-                        if(action==ActionKind.Like) Storage.Like(p);
-                        else Storage.Archive(p,action==ActionKind.Unlike);
-                    });
-                    p.RefreshLike();
-                    if(action==ActionKind.Remove || p.InLikes && action==ActionKind.Unlike) Forget(p);
-                }
-                catch(Exception ex){errors.Add(ex.Message);}
+                p.RefreshLike();
+                if(action==ActionKind.Remove)Forget(p);
             }
-            if(action==ActionKind.Remove) SaveIndex();
+            InvalidateRows();
             if(scope==Likes || action==ActionKind.Remove)SyncStrip(pos);
+            if(action==ActionKind.Remove)SaveIndex();
         }
+        catch(Exception ex){return Status.Text="图库更新异常 · "+ex.Message;}
         finally {managing=false;RefreshCounts();}
         string label=action switch { ActionKind.Like=>"已加入喜爱", ActionKind.Unlike=>"已取消喜爱", _=>"已移到最近删除" };
-        Status.Text=$"{label}  {selected.Length-errors.Count} 张"+(errors.Count>0?$"   ·   {errors.Count} 张失败，{errors[0]}":"");
-        return Status.Text;
+        return Status.Text=$"{label}  {selected.Length} 张";
     }
     internal async Task<string> RestoreItems(Removed[] entries)
     {
@@ -175,6 +189,7 @@ public partial class MainWindow
         var ctrl=Keyboard.Modifiers==ModifierKeys.Control;
         if(e.IsRepeat && (e.Key==Key.F || e.Key==Key.Delete))return;
         if(ctrl && e.Key==Key.G) ShowGallery(sender,e);
+        else if(ctrl && e.Key==Key.E) RevealPhoto(sender,e);
         else if(ctrl && e.Key==Key.OemComma) Settings(sender,e);
         else if(Keyboard.Modifiers==ModifierKeys.None && e.Key==Key.F) TogglePhoto(sender,e);
         else if(Keyboard.Modifiers==ModifierKeys.None && e.Key==Key.Delete) TrashPhoto(sender,e);

@@ -1,7 +1,7 @@
 <Window x:Class="PixDesk.SettingsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Background="#171820" Foreground="#F1F1F9"
  FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" Icon="Assets/PixDesk.ico" Title="PixDesk 设置"
- Width="514" Height="665" MinHeight="485" MinWidth="465" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+ Width="514" Height="725" MinHeight="485" MinWidth="465" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
  <Window.Resources>
   <ResourceDictionary>
   <ResourceDictionary.MergedDictionaries>
@@ -84,11 +84,15 @@
       <TextBlock Text="通用" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,6"/>
       <UniformGrid Columns="2">
        <CheckBox x:Name="Tray" Content="关闭到托盘" ToolTip="轮换或下载时，关闭窗口后在托盘继续运行"/>
-       <CheckBox x:Name="RememberBox" Content="记住构图" ToolTip="智能取景时，沿用在这块屏幕上应用过的构图"/>
+       <CheckBox x:Name="RememberBox" Content="记住构图" ToolTip="拖动、缩放、居中和完整显示会自动保存。点智能取景可清除本屏记忆。"/>
        <CheckBox x:Name="UniqueBox" Content="多屏避免重复" ToolTip="尽量让每块屏幕显示不同的图片"/>
        <CheckBox x:Name="BatteryBox" Content="电池供电时暂停" ToolTip="使用电池时暂停自动换图"/>
        <CheckBox x:Name="AutoNextBox" Content="收藏后看下一张" ToolTip="按 F 或点击喜爱后，在当前筛选范围内前进一张"/>
+       <CheckBox x:Name="RemoteBox" Content="远程隐私壁纸" ToolTip="检测 UU 的 NVIDIA 编码会话和 Windows 远程桌面。连接时覆盖所有屏幕，断开 15 秒后恢复。需保持 PixDesk 运行。"/>
+       <CheckBox x:Name="ForceBox" Content="始终保护" IsEnabled="{Binding IsChecked,ElementName=RemoteBox}" ToolTip="不等待检测，立即保护所有屏幕。适合连接前开启或使用软件编码时。"/>
+       <CheckBox x:Name="StartupBox" Content="开机自启" ToolTip="登录 Windows 后自动启动并最小化到托盘；可在「任务管理器 → 启动」里核对"/>
       </UniformGrid>
+      <TextBlock x:Name="PrivacyPath" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="#A8A8BB" Margin="0,6,0,2"/>
      </StackPanel>
     </Border>
    </StackPanel>

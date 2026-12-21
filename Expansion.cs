@@ -13,15 +13,14 @@ internal readonly partial record struct Expansion(Dimensions Source,int W,int H,
     public bool Vertical=>H>Source.H;
     public double Added=>1-(double)Source.W*Source.H/((long)W*H);
     public Int32Rect Center=>new(X,Y,Source.W,Source.H);
+    // Share of the final canvas that has to be painted. Informational: any ratio is allowed.
+    internal static double Coverage(Dimensions d,Display screen)
+    {
+        long a=(long)d.W*screen.H,b=(long)d.H*screen.W;
+        return 1-(double)Math.Min(a,b)/Math.Max(a,b);
+    }
     public static string? Unavailable(Dimensions d,Display screen)
     {
-        if((d.W>d.H && screen.Portrait) || (d.W<d.H && screen.W>screen.H))
-            return "只补同方向图片的边缘。请选择与原图方向一致的显示器。";
-        // Compare the unrounded ratios so that e.g. 3:4 to 9:16 is exactly at the limit.
-        long a=(long)d.W*screen.H,b=(long)d.H*screen.W;
-        double share=1-(double)Math.Min(a,b)/Math.Max(a,b);
-        if(4*Math.Min(a,b)<3*Math.Max(a,b))
-            return $"需要补画 {share:P1}，超过画布的 25%。请换用比例更接近的图片。";
         if(Math.Round(d.H*screen.Ratio)<=d.W && Math.Round(d.W/screen.Ratio)<=d.H)
             return "原图已符合屏幕比例，无需扩图。";
         return null;
@@ -229,20 +228,26 @@ internal static class Inference
     internal static bool HasIllustrious=>new FileInfo(IllustriousFile) is {Exists:true,Length:6938040674L};
     internal static ExpansionModel Choice
     {
+        get=>Engine==nameof(ExpansionModel.Sdxl)?ExpansionModel.Sdxl:HasIllustrious?ExpansionModel.Illustrious:ExpansionModel.Sdxl;
+        set=>Engine=value.ToString();
+    }
+    // The stored engine: a local model name or a cloud model id. Unknown values fall back
+    // to the best installed local model so an old file cannot leave the window unset.
+    internal static string Engine
+    {
         get
         {
-            if(!HasIllustrious)return ExpansionModel.Sdxl;
             try
             {
-                if(File.Exists(ChoiceFile) && File.ReadAllText(ChoiceFile).Trim()==nameof(ExpansionModel.Sdxl))return ExpansionModel.Sdxl;
+                if(File.Exists(ChoiceFile) && File.ReadAllText(ChoiceFile).Trim() is {Length:>0} stored)return stored;
             }
             catch(Exception e) when(e is IOException or UnauthorizedAccessException){}
-            return ExpansionModel.Illustrious;
+            return HasIllustrious?nameof(ExpansionModel.Illustrious):nameof(ExpansionModel.Sdxl);
         }
-        set=>Storage.Write(ChoiceFile,value.ToString());
+        set=>Storage.Write(ChoiceFile,value);
     }
     internal static bool Installed=>File.Exists(Python) && File.Exists(Path.Combine(Model,"unet","diffusion_pytorch_model.fp16.safetensors"));
-    internal static async Task Run(string dir,ExpansionModel engine,bool subject,string hint,IProgress<int> progress,CancellationToken ct,List<Expansion.Tile>? tiles=null)
+    internal static async Task Run(string dir,ExpansionModel engine,bool subject,string hint,IProgress<int> progress,CancellationToken ct,List<Expansion.Tile>? tiles=null,string? prompt=null)
     {
         if(!Installed)throw new InvalidOperationException("本地扩图模型未安装完整，请检查 PixDesk 的 Outpaint 目录。");
         if(engine==ExpansionModel.Illustrious && !HasIllustrious)
@@ -266,7 +271,7 @@ internal static class Inference
         {
             var hints=hint.Split('|',2,StringSplitOptions.TrimEntries);
             var regions=tiles?.Select(t=>new{id=t.Id,hint=hints[t.First || hints.Length==1?0:1]});
-            await p.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new {model=Model,checkpoint,subject,hint=tiles==null?hint:"",tiles=regions}));
+            await p.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new {model=Model,checkpoint,subject,hint=tiles==null?hint:"",prompt=prompt??"",tiles=regions}));
             p.StandardInput.Close();
             await p.WaitForExitAsync();
         }

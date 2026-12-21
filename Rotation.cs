@@ -6,7 +6,7 @@ namespace PixDesk;
 internal record Frame(double X,double Y,double Width,double Height,bool Fit,int W,int H)
 {
     public Rect Box=>new(X,Y,Width,Height);
-    public bool Valid(Display d)=>W==d.W && H==d.H && X>=0 && Y>=0 && Width>0 && Height>0 && X+Width<=1.00001 && Y+Height<=1.00001;
+    public bool Valid(Display d)=>W>0 && H>0 && (long)W*d.H==(long)H*d.W && X>=0 && Y>=0 && Width>0 && Height>0 && X+Width<=1.00001 && Y+Height<=1.00001;
 }
 
 internal class Playlist
@@ -41,6 +41,8 @@ internal class Playlist
 
 internal class Preferences
 {
+    public bool RemotePrivacy {get;set;}
+    public bool AlwaysPrivate {get;set;}
     public bool Tray {get;set;}=true;
     public bool Paused {get;set;}
     public bool RememberCrop {get;set;}=true;
@@ -91,11 +93,13 @@ internal static class Rotation
         if(plan.Source==2)
             return photos.Where(p=>!p.Sample && !p.InLikes && File.Exists(p.FullPath))
                 .Select(p=>new Slide(p.FullPath,p.FullPath)).OrderBy(s=>s.File,StringComparer.OrdinalIgnoreCase).ToList();
-        string path=plan.Source switch{1=>Library.Downloads,3=>plan.Folder,_=>Library.Likes};
-        if(!Directory.Exists(path)) return [];
-        var links=plan.Source==0?photos.Where(p=>!p.InLikes).ToDictionary(p=>p.CopyPath,p=>p.FullPath,StringComparer.OrdinalIgnoreCase):null;
-        return (plan.Source==1?Catalog.Pictures(path):Directory.EnumerateFiles(path).Where(Library.IsPhoto)).OrderBy(f=>System.Text.RegularExpressions.Regex.Replace(f,@"_p(\d+)",m=>"_p"+m.Groups[1].Value.PadLeft(9,'0')),StringComparer.OrdinalIgnoreCase)
-            .Select(f=>new Slide(f,links?.GetValueOrDefault(f)??f)).ToList();
+        if(plan.Source==0)
+            return photos.Where(p=>PhotoIndex.Liked(p) && File.Exists(p.FullPath))
+                .OrderBy(p=>p.FullPath,StringComparer.OrdinalIgnoreCase).Select(p=>new Slide(p.FullPath,p.FullPath)).ToList();
+        string path=plan.Source==1?Library.Downloads:plan.Folder;
+        if(!Directory.Exists(path))return [];
+        return (plan.Source==1?Catalog.Pictures(path):Directory.EnumerateFiles(path).Where(Library.IsPhoto)).Where(f=>!PhotoIndex.Hidden(f)).OrderBy(f=>System.Text.RegularExpressions.Regex.Replace(f,@"_p(\d+)",m=>"_p"+m.Groups[1].Value.PadLeft(9,'0')),StringComparer.OrdinalIgnoreCase)
+            .Select(f=>new Slide(f,f)).ToList();
     }
 
     public static List<Slide> Sequence(List<Slide> files,Playlist plan,HashSet<string> otherScreens)
@@ -115,7 +119,7 @@ internal static class Rotation
         double ratio=size.Ratio;
         bool fit=plan.Layout==2;
         Rect crop;
-        if(remember && plan.Layout==0 && plan.Crops.TryGetValue(Storage.Key(item.Key),out var saved) && saved.Valid(screen))
+        if(remember && plan.Layout==0 && PhotoIndex.Crop(item.Key,screen,plan) is {} saved)
         {
             fit=saved.Fit;
             crop=saved.Box;

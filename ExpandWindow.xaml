@@ -3,19 +3,51 @@
  Width="1080" Height="812" MinWidth="840" MinHeight="620" WindowStartupLocation="CenterOwner" Background="#121319" Foreground="#EEEFF8"
  FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" UseLayoutRounding="True">
  <Window.Resources>
-  <ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="DialogTheme.xaml"/></ResourceDictionary.MergedDictionaries></ResourceDictionary>
+  <ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="DialogTheme.xaml"/></ResourceDictionary.MergedDictionaries>
+   <Style x:Key="Field2" TargetType="TextBlock">
+    <Setter Property="Foreground" Value="#8F93A8"/><Setter Property="FontSize" Value="12"/><Setter Property="Margin" Value="0,0,0,5"/>
+   </Style>
+   <Style x:Key="Hint2" TargetType="TextBlock">
+    <Setter Property="Foreground" Value="#8F93A8"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/>
+   </Style>
+   <Style TargetType="ComboBox" BasedOn="{StaticResource Field}">
+    <Setter Property="Height" Value="33"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+   </Style>
+   <Style x:Key="Divider" TargetType="Border">
+    <Setter Property="Height" Value="1"/><Setter Property="Background" Value="#2C2D3A"/><Setter Property="Margin" Value="0,11,0,11"/>
+   </Style>
+   <Style TargetType="CheckBox">
+    <Setter Property="Foreground" Value="#E4E4EF"/><Setter Property="FontSize" Value="13"/><Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+     <StackPanel Orientation="Horizontal" Background="Transparent">
+      <Border x:Name="Rail" Background="#4D4D60" CornerRadius="10" Width="31" Height="18" Margin="0,0,8,0">
+       <Ellipse x:Name="Dot" Margin="3" Width="12" Height="12" Fill="#E4E5ED" HorizontalAlignment="Left"/>
+      </Border>
+      <ContentPresenter VerticalAlignment="Center"/>
+     </StackPanel>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsChecked" Value="True">
+       <Setter TargetName="Rail" Property="Background" Value="#B7A7FF"/>
+       <Setter TargetName="Dot" Property="HorizontalAlignment" Value="Right"/>
+       <Setter TargetName="Dot" Property="Fill" Value="#281F45"/>
+      </Trigger>
+      <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#CABFFF"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+   </Style>
+  </ResourceDictionary>
  </Window.Resources>
  <Grid Margin="24,18">
   <Grid.RowDefinitions><RowDefinition Height="52"/><RowDefinition/><RowDefinition Height="60"/></Grid.RowDefinitions>
-  <DockPanel>
-   <TextBlock x:Name="DisplayInfo" DockPanel.Dock="Right" Foreground="#AAAFC3" Margin="0,7,0,0"/>
-   <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
-    <TextBlock Text="✦  AI 扩图" FontSize="21" FontWeight="SemiBold"/>
-    <TextBlock Text="本地生成   ·   原图保留" Foreground="#B9AEDF" Margin="20,7,0,0" FontSize="13"/>
-   </StackPanel>
+  <DockPanel LastChildFill="False">
+   <TextBlock DockPanel.Dock="Left" Text="✦  AI 扩图" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center"/>
+   <TextBlock DockPanel.Dock="Left" x:Name="HeaderMode" Text="本地生成   ·   原图保留" Foreground="#B9AEDF" Margin="18,2,0,0" FontSize="13" VerticalAlignment="Center"/>
+   <TextBlock DockPanel.Dock="Right" x:Name="DisplayInfo" Foreground="#AAAFC3" FontSize="13" VerticalAlignment="Center"/>
   </DockPanel>
   <Grid Grid.Row="1">
-   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="288"/></Grid.ColumnDefinitions>
+   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
    <Border CornerRadius="14" Background="#0B0C10" Padding="16,15,16,0">
     <Grid>
      <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="58"/></Grid.RowDefinitions>
@@ -34,36 +66,84 @@
      </DockPanel>
     </Grid>
    </Border>
-   <Border Grid.Column="1" Margin="16,0,0,0" CornerRadius="14" Background="#1C1D26" Padding="17">
+
+   <Border Grid.Column="1" Margin="16,0,0,0" CornerRadius="14" Background="#1C1D26" Padding="16,14,14,14">
     <DockPanel>
      <StackPanel DockPanel.Dock="Bottom">
       <ProgressBar x:Name="Progress" Height="3" Foreground="#AF99FF" Background="#333442" Margin="0,10,0,13"/>
       <Button x:Name="GenerateButton" Content="开始扩图" Background="#B7A7FF" Foreground="#211B35" FontWeight="SemiBold" Height="41" Click="Generate"/>
       <Button x:Name="Discard" Content="撤销扩图" Click="ResetResult" Margin="0,8,0,0" IsEnabled="False"/>
      </StackPanel>
-     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-     <StackPanel x:Name="Options">
-      <TextBlock Text="扩图模型" Margin="0,0,0,6" FontWeight="SemiBold"/>
-      <ComboBox x:Name="Engine" Height="35" Style="{StaticResource Field}">
-       <ComboBoxItem x:Name="AnimeModel" Content="Illustrious XL 2.0  ·  二次元"/>
-       <ComboBoxItem Content="SDXL Inpainting  ·  通用"/>
-      </ComboBox>
-      <TextBlock Text="延展内容" Margin="0,12,0,6" FontWeight="SemiBold"/>
-      <ComboBox x:Name="Kind" SelectedIndex="0" Height="35" Style="{StaticResource Field}">
-       <ComboBoxItem Content="背景延展"/><ComboBoxItem Content="主体延展"/>
-      </ComboBox>
-      <TextBlock Text="原图位置" Margin="0,12,0,6" FontWeight="SemiBold"/>
-      <ComboBox x:Name="Place" Height="35" Style="{StaticResource Field}" SelectionChanged="PositionChanged"/>
-      <CheckBox x:Name="Fine" Content="精细补边" Foreground="#E4DFFF" Margin="0,16,0,0" VerticalContentAlignment="Center"
-                ToolTip="按边缘分段生成，适合窗框、手部和复杂纹理。取消勾选可快速生成。"/>
-      <TextBlock x:Name="FineInfo" Foreground="#A8ACBE" FontSize="12" Margin="0,5,0,0" TextWrapping="Wrap"/>
-      <TextBlock Text="补充描述（可选）" FontWeight="SemiBold" Margin="0,17,0,8"/>
-      <Border Background="#191A24" BorderBrush="#434354" BorderThickness="1" CornerRadius="7" Padding="10,0">
-       <TextBox x:Name="Hint" Height="34" Background="Transparent" BorderThickness="0" VerticalContentAlignment="Center" Foreground="#EEEFFF" CaretBrush="White" MaxLength="160" ToolTip="例如 sunset sky, soft clouds，建议使用英文描述新增区域"/>
-      </Border>
-      <TextBlock x:Name="HintHelp" TextWrapping="Wrap" FontSize="12" Foreground="#9B9FAF" Margin="0,6,0,0"/>
-      <TextBlock x:Name="SizeInfo" TextWrapping="Wrap" Foreground="#B4B6C9" Margin="0,18,0,0" LineHeight="22" FontSize="13"/>
-     </StackPanel>
+     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
+      <StackPanel x:Name="Options">
+       <Border x:Name="StatusStrip" CornerRadius="8" Background="#232430" Padding="11,8" Margin="0,0,0,11">
+        <TextBlock x:Name="StatusText" TextWrapping="Wrap" FontSize="12.5" Foreground="#C9CBE0"/>
+       </Border>
+       <TextBlock Text="扩图模型" Style="{StaticResource Field2}"/>
+       <ComboBox x:Name="Engine" SelectionChanged="EngineChanged">
+        <ComboBoxItem x:Name="AnimeModel" Content="本地 · Illustrious XL 2.0"/>
+        <ComboBoxItem x:Name="SdxlItem" Content="本地 · SDXL Inpainting"/>
+       </ComboBox>
+       <TextBlock Text="目标屏幕" Style="{StaticResource Field2}" Margin="0,11,0,5"/>
+       <ComboBox x:Name="ScreenBox" DisplayMemberPath="Label" SelectionChanged="ScreenChanged"/>
+       <Button x:Name="CloudToggle" Click="ToggleCloud" HorizontalContentAlignment="Left" Padding="10,6" Margin="0,11,0,0" Background="#232430"/>
+       <StackPanel x:Name="CloudPanel" Visibility="Collapsed" Margin="0,8,0,0">
+        <Grid>
+         <TextBox x:Name="CloudName" Height="29" Padding="9,0" VerticalContentAlignment="Center"
+                  Background="#13141C" Foreground="#F1F0FD" BorderBrush="#464556" CaretBrush="White"
+                  TextChanged="FieldTyped" ToolTip="给它起个名字，例如 DreamTo 或我的中转。"/>
+         <TextBlock x:Name="NameHint" Text="名称" Foreground="#6E7183" FontSize="12.5" Margin="11,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+        </Grid>
+        <Grid Margin="0,6,0,0">
+         <TextBox x:Name="CloudUrl" Height="29" Padding="9,0" VerticalContentAlignment="Center"
+                  Background="#13141C" Foreground="#F1F0FD" BorderBrush="#464556" CaretBrush="White"
+                  TextChanged="FieldTyped" ToolTip="服务地址，例如 https://api.dreamto.ai；模型列表读 /v1/models，出图走 /v1/images/generations。"/>
+         <TextBlock x:Name="UrlHint" Text="服务地址" Foreground="#6E7183" FontSize="12.5" Margin="11,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+        </Grid>
+        <Grid Margin="0,6,0,0">
+         <PasswordBox x:Name="CloudKey" Height="29" Padding="9,0" VerticalContentAlignment="Center"
+                      Background="#13141C" Foreground="#F1F0FD" BorderBrush="#464556" CaretBrush="White" PasswordChar="●"
+                      PasswordChanged="FieldTyped" ToolTip="该服务的 API Key。只存本机，用 Windows DPAPI 加密。"/>
+         <TextBlock x:Name="KeyHint" Text="API Key" Foreground="#6E7183" FontSize="12.5" Margin="11,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+        </Grid>
+        <Grid Margin="0,6,0,0">
+         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="7"/><ColumnDefinition/></Grid.ColumnDefinitions>
+         <Button x:Name="CloudFetch" Content="获取模型" Click="FetchModels" Padding="12,4"/>
+         <ComboBox x:Name="CloudModel" Grid.Column="2" IsEditable="True" Height="29" Style="{StaticResource Field}"
+                   ToolTip="从服务地址读取到的图像模型；也可以直接输入模型 ID。"/>
+        </Grid>
+        <Grid Margin="0,7,0,0">
+         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="7"/><ColumnDefinition/></Grid.ColumnDefinitions>
+         <Button x:Name="CloudSave" Content="添加 / 保存" Click="SaveCloud" Padding="12,4" HorizontalAlignment="Stretch"/>
+         <Button x:Name="CloudRemove" Grid.Column="2" Content="删除" Click="RemoveCloud" Padding="12,4" HorizontalAlignment="Stretch"/>
+        </Grid>
+        <TextBlock x:Name="CloudHint" Foreground="#B9ABFF" FontSize="12" Margin="0,7,0,0" TextWrapping="Wrap"/>
+        <ListBox x:Name="CloudList" MaxHeight="92" Margin="0,7,0,0" Background="#15161F" BorderThickness="0"
+                 SelectionChanged="CloudPicked" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 ToolTip="已添加的云端服务，选中可以修改，右侧「删除」移除。">
+         <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+          <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Cursor" Value="Hand"/>
+          <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+           <Border x:Name="row" Background="Transparent" CornerRadius="6" Padding="9,6"><ContentPresenter/></Border>
+           <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="row" Property="Background" Value="#242633"/></Trigger>
+            <Trigger Property="IsSelected" Value="True"><Setter TargetName="row" Property="Background" Value="#332E4C"/></Trigger>
+           </ControlTemplate.Triggers>
+          </ControlTemplate></Setter.Value></Setter>
+         </Style></ListBox.ItemContainerStyle>
+        </ListBox>
+       </StackPanel>
+       <Border Style="{StaticResource Divider}"/>
+       <TextBlock Text="原图位置" Style="{StaticResource Field2}"/>
+       <ComboBox x:Name="Place" SelectionChanged="PositionChanged"/>
+       <CheckBox x:Name="Fine" Content="精细补边" Margin="0,11,0,0" ToolTip="按边缘分段生成，适合窗框、手部和复杂纹理。"/>
+       <TextBlock x:Name="FineInfo" Style="{StaticResource Hint2}" Margin="39,3,0,0"/>
+       <TextBlock Text="补充描述（可选）" Style="{StaticResource Field2}" Margin="0,13,0,5"/>
+       <TextBox x:Name="Hint" Height="34" Padding="9,0" VerticalContentAlignment="Center" Background="#191A24" Foreground="#EEEFFF" BorderBrush="#434354" CaretBrush="White" MaxLength="160"
+                ToolTip="留空就用内置的扩图提示词（按目标画布自动选择 16:9 或 9:16 版本）。也可以补一句英文描述新增区域，例如 sunset sky, soft clouds；精细模式下可用 | 分左右或上下。"/>
+       <TextBlock x:Name="HintHelp" Style="{StaticResource Hint2}" Margin="0,5,0,0"/>
+       <TextBlock x:Name="SizeInfo" Style="{StaticResource Hint2}" Margin="0,10,0,0" LineHeight="19"/>
+      </StackPanel>
      </ScrollViewer>
     </DockPanel>
    </Border>
@@ -72,7 +152,7 @@
    <Button x:Name="Use" DockPanel.Dock="Right" Click="Apply" Background="#B7A7FF" Foreground="#211B35" Padding="16,7" IsEnabled="False" VerticalAlignment="Center"/>
    <Button x:Name="Keep" DockPanel.Dock="Right" Content="存入图库" Click="Save" Margin="0,0,9,0" IsEnabled="False" VerticalAlignment="Center"/>
    <Button x:Name="Undo" DockPanel.Dock="Right" Content="撤回应用" Click="Revert" Margin="0,0,9,0" IsEnabled="False" VerticalAlignment="Center"/>
-   <TextBlock x:Name="Note" Foreground="#B6BBCE" VerticalAlignment="Center" Margin="0,0,12,0" TextWrapping="Wrap" MaxHeight="46" FontSize="13" Text="灰色部分将由本地模型补齐。"/>
+   <TextBlock x:Name="Note" Foreground="#B6BBCE" VerticalAlignment="Center" Margin="0,0,12,0" TextWrapping="Wrap" MaxHeight="46" FontSize="13" Text="灰色部分由模型补齐。"/>
   </DockPanel>
  </Grid>
 </Window>

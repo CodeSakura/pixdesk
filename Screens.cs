@@ -77,6 +77,11 @@ internal static class Screens
     }
     public static void Apply(Display screen, string file)
     {
+        if(MainWindow.PrivacyBlocked)throw new InvalidOperationException("远程隐私保护中，已阻止更换壁纸。");
+        SetDesktop(screen,file);
+    }
+    internal static void SetDesktop(Display screen,string file)
+    {
         if (!Read().Contains(screen)) throw new InvalidOperationException("显示器配置已更改，请刷新后重新选择。");
         var api = Open();
         try

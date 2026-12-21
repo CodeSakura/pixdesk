@@ -5,6 +5,8 @@
  FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
  AllowDrop="True" Drop="DropFiles" PreviewDragOver="DragFiles">
  <Window.Resources>
+  <ResourceDictionary>
+  <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="DialogTheme.xaml"/></ResourceDictionary.MergedDictionaries>
   <SolidColorBrush x:Key="Muted" Color="#9B9FAF"/>
   <SolidColorBrush x:Key="Line" Color="#30313C"/>
   <SolidColorBrush x:Key="Brand" Color="#B2A4FF"/>
@@ -61,6 +63,7 @@
     </ControlTemplate>
    </Setter.Value></Setter>
   </Style>
+  </ResourceDictionary>
  </Window.Resources>
  <Grid>
   <Grid.RowDefinitions><RowDefinition Height="74"/><RowDefinition/><RowDefinition Height="175"/><RowDefinition Height="36"/></Grid.RowDefinitions>
@@ -72,9 +75,6 @@
     </StackPanel>
     <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="Settings" ToolTip="应用设置  Ctrl+,">
      <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" Margin="0,0,7,0"/><TextBlock Text="设置"/></StackPanel>
-    </Button>
-    <Button DockPanel.Dock="Right" x:Name="LoginButton" Style="{StaticResource Flat}" Margin="12,0,2,0" Click="Login">
-     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE77B;" Margin="0,0,8,0"/><TextBlock x:Name="LoginText" Text="登录 Pixiv"/></StackPanel>
     </Button>
     <Button DockPanel.Dock="Right" x:Name="DownloadButton" Style="{StaticResource Primary}" MinWidth="110" Height="39" Margin="10,0,0,0" Click="Download" Content="下载原图"/>
     <Border CornerRadius="9" Background="#101116" BorderThickness="1" BorderBrush="{StaticResource Line}" Padding="13,0,3,0">
@@ -96,6 +96,8 @@
     <Grid.RowDefinitions><RowDefinition Height="57"/><RowDefinition/><RowDefinition Height="65"/></Grid.RowDefinitions>
     <DockPanel VerticalAlignment="Center">
      <Button DockPanel.Dock="Right" x:Name="RemoveButton" Style="{StaticResource Flat}" Click="TrashPhoto" ToolTip="移到最近删除  Del"><TextBlock Style="{StaticResource Glyph}" Text="&#xE74D;"/></Button>
+     <Button DockPanel.Dock="Right" x:Name="RevealButton" Style="{StaticResource Flat}" Click="RevealPhoto" ToolTip="在资源管理器中显示这张图（选中该文件）  Ctrl+E"><TextBlock Style="{StaticResource Glyph}" Text="&#xE838;"/></Button>
+     <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" Content="标签" Click="EditTags" ToolTip="编辑当前图片的标签"/>
      <Button DockPanel.Dock="Right" x:Name="LikeButton" Style="{StaticResource Flat}" Click="TogglePhoto" ToolTip="收藏或取消收藏  F" Content="♡  喜爱"/>
      <Button DockPanel.Dock="Right" x:Name="Analysis" Style="{StaticResource Flat}" IsEnabled="False" Click="NextFace" Foreground="#C7BFFF"/>
      <TextBlock DockPanel.Dock="Right" x:Name="SizeLabel" VerticalAlignment="Center" Margin="10,0,12,0" Foreground="{StaticResource Muted}" FontSize="13"/>
@@ -191,7 +193,6 @@
         <StackPanel Width="176">
          <Button Style="{StaticResource Flat}" HorizontalContentAlignment="Left" Content="导入图片…" Click="Import"/>
          <Button Style="{StaticResource Flat}" HorizontalContentAlignment="Left" Content="导入文件夹…" Click="ImportFolder"/>
-         <Button Style="{StaticResource Flat}" HorizontalContentAlignment="Left" Content="粘贴 Pixiv 链接" Click="FocusUrl"/>
         </StackPanel>
        </Border>
       </Popup>
@@ -202,7 +203,7 @@
        <Border CornerRadius="11" Background="#20212B" BorderThickness="1" BorderBrush="#504D64" Padding="7">
         <StackPanel Width="176">
          <Button Style="{StaticResource Flat}" HorizontalContentAlignment="Left" Content="下载目录" Click="OpenDownloads"/>
-         <Button Style="{StaticResource Flat}" HorizontalContentAlignment="Left" Content="喜爱目录" Click="OpenLikes"/>
+         <Button Style="{StaticResource Flat}" HorizontalContentAlignment="Left" Content="查看喜爱" Click="OpenLikes"/>
          <Button Style="{StaticResource Flat}" HorizontalContentAlignment="Left" Content="最近删除" Click="OpenBin"/>
          <Button Style="{StaticResource Flat}" HorizontalContentAlignment="Left" Content="图库根目录" Click="OpenRoot"/>
         </StackPanel>
@@ -309,6 +310,12 @@
      </ListBox.Resources>
      <ListBox.ItemTemplate><DataTemplate>
       <Grid Width="132" Height="81" ToolTip="{Binding Info}">
+       <Grid.ContextMenu>
+        <ContextMenu>
+         <MenuItem Header="在资源管理器中显示" Click="RevealItem"/>
+         <MenuItem Header="打开所在文件夹" Click="OpenItemFolder"/>
+        </ContextMenu>
+       </Grid.ContextMenu>
        <Border CornerRadius="5"><Border.Background><ImageBrush ImageSource="{Binding Thumb,IsAsync=True}" Stretch="UniformToFill"/></Border.Background></Border>
        <Border VerticalAlignment="Top" HorizontalAlignment="Right" Background="#C6161325" CornerRadius="10" Margin="4" Width="21" Height="21">
         <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding IsLiked}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></Border.Style>
